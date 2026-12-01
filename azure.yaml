@@ -1,0 +1,11 @@
+name: chatterbox
+services:
+  api:
+    project: ./api
+    language: ts
+    host: function
+  web:
+    project: ./web
+    language: ts
+    host: staticwebapp
+    dist: dist/web/browser
