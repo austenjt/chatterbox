@@ -1,0 +1,40 @@
+@if (details.error()) {
+  <div class="pane-body"><p class="error" role="alert">That room could not be loaded.</p></div>
+} @else if (details.hasValue()) {
+  <div class="main">
+    <header class="pane-header">
+      <h1>{{ details.value().communityId }}/{{ details.value().name }}</h1>
+      <p>{{ details.value().topic }}</p>
+      <button type="button" class="btn secondary" [attr.aria-expanded]="panelOpen()" (click)="panelOpen.set(!panelOpen())">Info</button>
+    </header>
+    <div class="pane-body messages">Messages arrive in Phase 3.</div>
+    <footer>
+      @if (error()) {
+        <p class="error" role="alert">{{ error() }}</p>
+      }
+      @if (!joined() && !store.loading()) {
+        <button type="button" class="btn" [disabled]="busy()" (click)="join()">Join room</button>
+      } @else {
+        <input class="search" disabled placeholder="Message composer arrives in Phase 3" aria-label="Message" />
+      }
+    </footer>
+  </div>
+  @if (panelOpen()) {
+    <aside aria-label="Room information">
+      <h2>Topic</h2>
+      <p>{{ details.value().topic || 'No topic yet.' }}</p>
+      <h2>Members ({{ details.value().memberCount }})</h2>
+      <ul>
+        @for (m of members.hasValue() ? members.value() : []; track m.id) {
+          <li [title]="'@' + m.username">
+            <span class="avatar" aria-hidden="true">{{ m.displayName.charAt(0).toUpperCase() }}</span>
+            {{ m.displayName }}
+          </li>
+        }
+      </ul>
+      @if (joined()) {
+        <button type="button" class="btn secondary" [disabled]="busy()" (click)="leave()">Leave room</button>
+      }
+    </aside>
+  }
+}

@@ -2,7 +2,15 @@
   "IsEncrypted": false,
   "Values": {
     "FUNCTIONS_WORKER_RUNTIME": "node",
-    "AzureWebJobsStorage": "UseDevelopmentStorage=true"
+    "AzureWebJobsStorage": "UseDevelopmentStorage=true",
+    "ENTRA_TENANT_SUBDOMAIN": "chatterboxim",
+    "ENTRA_TENANT_ID": "277b86a7-439c-46e4-83b0-5408b3d505ad",
+    "ENTRA_CLIENT_ID": "55d73195-c930-4dbd-80f7-b910f444acf6",
+    "COSMOS_ENDPOINT": "https://chatterboxim-cosmos.documents.azure.com:443/",
+    "COSMOS_DATABASE": "chatterbox",
+    "COSMOS_TENANT_ID": "e572ce0a-c6b9-4915-9999-077f8376d152"
   },
-  "Host": { "CORS": "http://localhost:4200" }
+  "Host": {
+    "CORS": "http://localhost:4200"
+  }
 }

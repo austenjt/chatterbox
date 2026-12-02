@@ -10,8 +10,8 @@ A community chat app modelled on the classic (2014–2017 era) gitter.im: a thre
 | Backend | Azure Functions v4 (Node.js 22 + TypeScript, `@azure/functions` v4 programming model) |
 | Database | Azure Cosmos DB for NoSQL, **serverless** capacity mode (`@azure/cosmos` SDK) |
 | Real-time | Azure SignalR Service, **Serverless** mode, wired through Functions bindings |
-| Auth | GitHub OAuth via Azure Static Web Apps built-in auth |
-| Hosting | Static Web Apps (Angular) + Functions Flex Consumption (linked backend) |
+| Auth | Microsoft Entra External ID (`chatterboxim` tenant), email + password; MSAL in Angular, JWT validation in Functions |
+| Hosting | Static Web Apps Free (Angular) + Functions Flex Consumption (called directly, with CORS) |
 | IaC / CI | Bicep + Azure Developer CLI (`azd`) + GitHub Actions |
 
 ### Reference project and how it maps to Angular
@@ -38,7 +38,7 @@ Its stated major features (Markdown with highlighting, burst grouping, creating 
 ## 1. Goals and non-goals
 
 ### Goals (MVP)
-1. Sign in with GitHub; profile (avatar, username) is taken from GitHub.
+1. Sign up and sign in with email (Entra External ID); a username is generated from the display name.
 2. Create, browse, join and leave public rooms; rooms can be grouped under a "community" (an org-like namespace, e.g. `angular/core`).
 3. Real-time messaging with Markdown, code blocks with syntax highlighting, emoji, `@mentions`, and basic link previews.
 4. Infinite-scroll history, unread counts, and mention badges.
@@ -53,18 +53,14 @@ Private rooms and DMs, threads, file uploads, Matrix federation, mobile apps, vo
 ## 2. Architecture
 
 ```
- Browser (Angular SPA)
-   │  HTTPS (REST)                    │  WebSocket
-   ▼                                  ▼
- Static Web Apps ──(linked backend)──► Azure Functions (HTTP triggers)
-   │  (GitHub auth, x-ms-client-principal)     │            │
-   │                                           │            └─► Azure SignalR Service (serverless)
-   │                                           ▼                      ▲
-   │                                   Cosmos DB (serverless)         │
-   │                                           │ change feed          │
-   │                                           └─► Functions (Cosmos trigger) ─► unread counters,
-   │                                                                              notifications, mention fan-out
-   └──────────────────────────── negotiate ──────────────────────────┘
+ Browser (Angular SPA, served by Static Web Apps)
+   │  sign-in ───────────────► Entra External ID
+   │  HTTPS + bearer token                    WebSocket
+   ▼                                              ▼
+ Azure Functions (HTTP triggers) ──────► Azure SignalR Service (serverless)
+   │                                              ▲
+   ▼                                              │
+ Cosmos DB (serverless) ── change feed ──► Functions (unread counters, mentions)
 ```
 
 ### Key design decisions
@@ -72,11 +68,11 @@ Private rooms and DMs, threads, file uploads, Matrix federation, mobile apps, vo
 - **Send path:** `POST /api/rooms/{roomId}/messages` validates, writes to Cosmos, and emits to SignalR through the **SignalR output binding** in the same invocation. This keeps latency low and avoids waiting on the change feed for the hot path.
 - **Change feed trigger** (Cosmos DB trigger with a `leases` container) handles derived data only: unread counters, mention records, activity timestamps, and later search indexing. It is idempotent and safe to replay.
 - **SignalR groups** map 1:1 to rooms (`room:{roomId}`) plus a per-user group (`user:{userId}`) for unread/mention badge updates. Join/leave manage group membership via the SignalR output binding.
-- **Auth:** Static Web Apps handles the GitHub OAuth flow. Functions read the `x-ms-client-principal` header and trust it only when the request arrives through the SWA linked backend (lock the Function App down to SWA via access restrictions). A shared helper decodes the principal and upserts the user on first call.
+- **Auth:** Angular signs users in against Entra External ID with `@azure/msal-browser` (redirect flow, PKCE) and sends a bearer token to the Function App. Every protected handler validates signature, issuer, audience and the `access_as_user` scope. The user record is keyed by the token's `oid` claim and created on first `GET /api/me`.
 - **No in-memory state** in Functions. All state is in Cosmos; fan-out is SignalR's job.
 - **Managed identity** for Cosmos (RBAC data-plane roles) and Key Vault. No account keys in app settings, except the SignalR connection string, stored as a Key Vault reference.
 
-> **Note on SWA tier:** a linked (bring-your-own) Functions backend requires the SWA **Standard** plan (about $9/month). Fallback for $0: SWA Free for the frontend, Functions on its own domain with CORS enabled, and a token-based auth flow handled in Functions. This plan assumes Standard.
+> **Hosting note:** the SPA calls the Function App directly (a linked backend would take over the `Authorization` header), so SWA **Free** is enough.
 
 ---
 
@@ -88,7 +84,7 @@ Database: `chatterbox`
 
 | Container | Partition key | Contents | Notes |
 |---|---|---|---|
-| `users` | `/id` | `{ id (githubId), username, displayName, avatarUrl, createdAt, lastSeenAt }` | Point reads by id. Username lookup via a small query (cross-partition is acceptable at this volume). |
+| `users` | `/id` | `{ id (Entra oid), username, displayName, avatarUrl, createdAt, lastSeenAt }` | Point reads by id. Username lookup via a small query (cross-partition is acceptable at this volume). |
 | `rooms` | `/communityId` | `{ id, communityId, name, slug, topic, isPublic, memberCount, createdBy, createdAt, lastMessageAt }` | Rooms of one community share a partition, so the sidebar and "browse community" queries are single-partition. |
 | `communities` | `/id` | `{ id, slug, name, avatarUrl, ownerId }` | Small and rarely written. |
 | `messages` | `/roomId` | `{ id (ULID), roomId, userId, text, mentions[], editedAt?, deleted?, createdAt }` | **ULID ids** sort chronologically; history is `ORDER BY c.id DESC` with `c.id < @cursor`. One partition per room is fine up to the 20 GB logical-partition limit. Revisit with a synthetic key `roomId_YYYYMM` for very hot rooms. |
@@ -97,7 +93,7 @@ Database: `chatterbox`
 
 **Indexing policy:** exclude `/text/?` from indexing on `messages` to cut write RU. Keep `/roomId`, `/createdAt`, `/userId`. Add a composite index `(roomId ASC, id DESC)` if query plans show it helping.
 
-**Local dev:** Cosmos DB emulator (Docker, Linux emulator) with the same containers created by a seed script.
+**Local dev:** uses the serverless account `chatterboxim-cosmos` in resource group `chatterbox-rg`, authenticated with `az login` (no emulator).
 
 ---
 
@@ -107,7 +103,7 @@ All routes are prefixed `/api`. Validation uses `zod`. Errors follow RFC 7807 (`
 
 | Method | Route | Purpose |
 |---|---|---|
-| GET | `/me` | Current user; upserts from the SWA principal on first call. |
+| GET | `/me` | Current user; upserts from the token claims on first call. |
 | GET | `/me/rooms` | Sidebar: memberships joined with room info, plus unread/mention counts. |
 | GET | `/communities` | Browse or search communities. |
 | POST | `/communities` | Create a community. |
@@ -122,7 +118,7 @@ All routes are prefixed `/api`. Validation uses `zod`. Errors follow RFC 7807 (`
 | PATCH | `/rooms/{roomId}/messages/{id}` | Edit own message. |
 | DELETE | `/rooms/{roomId}/messages/{id}` | Soft-delete own message (or as mod). |
 | POST | `/rooms/{roomId}/read` | Mark read up to a message id (resets unread counter). |
-| POST | `/signalr/negotiate` | Returns SignalR connection info (SignalR input binding, `userId` from the principal). |
+| POST | `/signalr/negotiate` | Returns SignalR connection info (SignalR input binding, `userId` from the token). |
 
 **SignalR events (server to client):** `message.created`, `message.updated`, `message.deleted`, `room.updated`, `unread.updated`, `presence.changed` (post-MVP).
 
@@ -187,14 +183,14 @@ Each phase ends in something demoable and deployable.
 ### Phase 0: Foundations (about 2–3 days)
 - Initialise the repo structure above; `.gitignore`, EditorConfig, ESLint/Prettier, lint-staged.
 - `ng new web` (standalone, SCSS, routing); `func init api --typescript` (v4 model).
-- Docker Compose for local dev: Cosmos emulator and Azurite. SignalR runs against a dev Azure SignalR instance (Free tier).
+- Local dev uses the Azure Cosmos DB account directly. Azurite (via npm) is added when non-HTTP triggers need storage; SignalR runs against a dev Azure SignalR instance (Free tier).
 - Bicep modules: Resource Group, Cosmos account (serverless), SignalR (Free, Serverless mode), Function App (Flex Consumption) with a managed identity, Storage, Key Vault, Application Insights and Log Analytics, Static Web App with linked backend. `azd up` provisions everything.
 - GitHub Actions: PR build and test, deploy on `main` to a `dev` environment.
 - **Exit:** a hello-world page served by SWA calls `/api/health` and gets a response from Functions.
 
 ### Phase 1: Auth and users (about 2–3 days)
-- Configure the SWA GitHub provider and `staticwebapp.config.json` routes (`/api/*` requires `authenticated`).
-- `principal.ts` helper and `GET /me` upsert. Angular `AuthService` (signal-based `currentUser`), route guards, landing page with "Sign in with GitHub", avatar menu with logout.
+- Entra External ID: app registration, API scope, email sign-up/sign-in user flow.
+- API token validation and `GET /me` upsert. Angular `AuthService` (MSAL), interceptor, route guards, landing page, sign out.
 - **Exit:** log in and out; user doc visible in Cosmos.
 
 ### Phase 2: Rooms and communities (about 3–4 days)
@@ -237,13 +233,13 @@ Each phase ends in something demoable and deployable.
 | Level | Tooling | Scope |
 |---|---|---|
 | API unit | Vitest | Handlers with mocked repositories, validation, principal parsing, mention parsing |
-| API integration | Vitest + Cosmos emulator (CI service container) | Repositories, pagination, change feed logic |
+| API integration | Vitest + a dedicated test database in the serverless account | Repositories, pagination, change feed logic |
 | Frontend unit | Angular default test runner + Testing Library | Stores, pipes, components |
 | E2E | Playwright | Login stub, create room, two-context real-time chat, reconnect, unread badges |
 | Visual regression | Playwright screenshots | Main shell states, to protect the classic look |
 | Load | k6 or Azure Load Testing | Phase 6 |
 
-E2E in CI uses a test-only auth bypass (principal header injected via SWA CLI emulation) that never exists in deployed environments.
+E2E in CI stubs the auth service and token verification in a test-only configuration that never exists in deployed environments.
 
 ---
 
@@ -256,7 +252,7 @@ E2E in CI uses a test-only auth bypass (principal header injected via SWA CLI em
 ---
 
 ## 9. Security checklist
-- Function App reachable only via SWA; HTTP triggers use `authLevel: 'anonymous'` behind SWA auth, and every handler still asserts the principal.
+- Every protected handler validates the Entra token; CORS limited to the web origin.
 - Authorisation checks on every room operation (membership to read or send; ownership for edit/delete).
 - Output sanitisation (DOMPurify), strict CSP, `rel="noopener noreferrer"` on links.
 - SSRF-safe link unfurling (block private IP ranges, size and time limits).
@@ -270,7 +266,7 @@ E2E in CI uses a test-only auth bypass (principal header injected via SWA CLI em
 
 | Service | Plan | Est. monthly |
 |---|---|---|
-| Static Web Apps | Standard (needed for linked backend) | about $9 |
+| Static Web Apps | Free | $0 |
 | Functions | Flex Consumption (scale-to-zero, free grant) | $0–5 |
 | Cosmos DB | Serverless (per-RU and storage) | $1–10 |
 | SignalR Service | Free tier for dev; Standard (about $49/unit) for prod | $0 / $49 |
@@ -296,8 +292,8 @@ SignalR is the main fixed production cost. Alternative: Azure Web PubSub (simila
 ---
 
 ## 12. Open questions for the owner
-1. Is GitHub-only login acceptable for the MVP, or should Microsoft/Google also be offered?
-2. Is Standard-tier SWA (about $9/month) acceptable, or use the free-tier fallback with a custom auth flow?
+1. Add social sign-in (GitHub/Google) after the MVP?
+2. (Resolved) SWA Free tier.
 3. Should communities map to GitHub orgs (auto-created and verified on login), or be free-form for now?
 4. Any hard requirement for private rooms or DMs in the MVP?
 5. Target scale at launch (concurrent users), which decides the SignalR SKU and load-test targets.
@@ -305,6 +301,6 @@ SignalR is the main fixed production cost. Alternative: Azure Web PubSub (simila
 ---
 
 ## 13. Immediate next steps
-1. Confirm the open questions above (defaults: GitHub-only, SWA Standard, free-form communities, no private rooms).
+1. Confirm the open questions above (defaults: free-form communities, no private rooms).
 2. Phase 0: scaffold `web/`, `api/`, `infra/`, and the local dev environment.
 3. Collect reference screenshots of the classic design into `docs/design/`.

@@ -1,0 +1,33 @@
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { environment } from '../../../environments/environment';
+
+export interface Community { id: string; name: string; ownerId: string }
+export interface Room { id: string; communityId: string; slug: string; name: string; topic: string; memberCount: number }
+export interface Member { id: string; username: string; displayName: string; role: 'owner' | 'member' }
+export interface Me { id: string; username: string; displayName: string }
+
+export const api = (path: string) => `${environment.apiBaseUrl}${path}`;
+export const roomLink = (room: Room) => ['/', room.communityId, room.slug];
+
+export function errorText(err: unknown): string {
+  return (err instanceof HttpErrorResponse && err.error?.title) || 'Something went wrong. Please try again.';
+}
+
+@Injectable({ providedIn: 'root' })
+export class ChatApi {
+  private readonly http = inject(HttpClient);
+
+  createCommunity(body: { slug: string; name: string }) {
+    return this.http.post<Community>(api('/communities'), body);
+  }
+  createRoom(body: { communityId: string; slug: string; name: string; topic: string }) {
+    return this.http.post<Room>(api('/rooms'), body);
+  }
+  join(roomId: string) {
+    return this.http.post<void>(api(`/rooms/${roomId}/join`), null);
+  }
+  leave(roomId: string) {
+    return this.http.post<void>(api(`/rooms/${roomId}/leave`), null);
+  }
+}

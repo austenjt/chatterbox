@@ -1,13 +1,9 @@
 import { Component } from '@angular/core';
-import { httpResource } from '@angular/common/http';
-
-interface Health { status: string; service: string; time: string }
+import { RouterOutlet } from '@angular/router';
 
 @Component({
   selector: 'app-root',
-  styleUrl: './app.scss',
-  templateUrl: './app.html',
+  imports: [RouterOutlet],
+  template: '<router-outlet />',
 })
-export class App {
-  protected readonly health = httpResource<Health>(() => '/api/health');
-}
+export class App {}
