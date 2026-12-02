@@ -8,18 +8,21 @@
     "watch": "tsc -w",
     "clean": "rimraf dist",
     "prestart": "npm run clean && npm run build",
-    "start": "func start",
+    "start": "concurrently -k -n storage,api \"azurite --silent --skipApiVersionCheck --location .azurite\" \"func start\"",
     "test": "vitest run"
   },
   "dependencies": {
     "@azure/cosmos": "^4.10.2",
     "@azure/functions": "^4.0.0",
     "@azure/identity": "^4.14.1",
-    "jose": "^5.10.0"
+    "jose": "^5.10.0",
+    "zod": "^3.25.76"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
     "azure-functions-core-tools": "^4.x",
+    "azurite": "^3.38.0",
+    "concurrently": "^10.1.0",
     "rimraf": "^5.0.0",
     "typescript": "^5.0.0",
     "vitest": "^5.1.2"

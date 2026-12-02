@@ -7,3 +7,4 @@ dist/
 .env
 api/local.settings.json
 infra/*.parameters.local.json
+.azurite/

@@ -1,0 +1,22 @@
+<nav aria-label="Rooms">
+  <a class="brand" routerLink="/home">Chatterbox</a>
+  <input type="search" placeholder="Filter rooms" aria-label="Filter rooms" (input)="filter.set($any($event.target).value)" />
+  <a class="item" routerLink="/explore" routerLinkActive="active">Explore</a>
+  <h2>Your rooms</h2>
+  <ul>
+    @for (room of visible(); track room.id) {
+      <li><a class="item" [routerLink]="roomLink(room)" routerLinkActive="active">{{ room.communityId }}/{{ room.name }}</a></li>
+    } @empty {
+      <li class="hint">
+        @if (store.loading()) { Loading… } @else if (store.failed()) { Could not load rooms. } @else { No rooms yet. }
+      </li>
+    }
+  </ul>
+  <button type="button" class="item add" (click)="dialog().open()">＋ Add room</button>
+  <div class="user">
+    <span>{{ store.me.hasValue() ? store.me.value().displayName : '' }}</span>
+    <button type="button" (click)="auth.signOut()">Sign out</button>
+  </div>
+</nav>
+<section><router-outlet /></section>
+<app-create-room-dialog />

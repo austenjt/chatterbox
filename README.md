@@ -10,7 +10,7 @@ cd api && npm ci && cp local.settings.sample.json local.settings.json && npm sta
 cd web && npm ci && npx ng serve     # http://localhost:4200 (proxies /api to :7071)
 ```
 
-Local development uses the serverless Cosmos DB account `chatterboxim-cosmos` in `chatterbox-rg` (no emulator).
+Local development uses the serverless Cosmos DB account `chatterboxim-cosmos` in `chatterbox-rg` (no Cosmos emulator). `npm start` in `api/` also runs Azurite, the local storage emulator that Functions needs, keeping its data in `api/.azurite/`.
 
 ## Tests
 `cd api && npm test` · `cd web && npx ng test --watch=false`
@@ -29,6 +29,8 @@ bash scripts/deploy-api.sh
 ```bash
 bash scripts/deploy-web.sh
 ```
+
+Custom domain: `chatterbox.im` (DNS at Namecheap).
 
 ## Auth
 Microsoft Entra External ID tenant `chatterboxim`, app registration `chatterbox-spa`, user flow `signupsignin`.

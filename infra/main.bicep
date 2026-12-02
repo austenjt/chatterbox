@@ -123,7 +123,7 @@ resource func 'Microsoft.Web/sites@2024-04-01' = {
       runtime: { name: 'node', version: '22' }
     }
     siteConfig: {
-      cors: { allowedOrigins: ['https://${swa.properties.defaultHostname}'] }
+      cors: { allowedOrigins: ['https://${swa.properties.defaultHostname}', 'https://chatterbox.im', 'https://www.chatterbox.im'] }
       appSettings: [
         { name: 'ENTRA_TENANT_SUBDOMAIN', value: entraTenantSubdomain }
         { name: 'ENTRA_TENANT_ID', value: entraTenantId }
