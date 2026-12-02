@@ -15,9 +15,21 @@ Local development uses the serverless Cosmos DB account `chatterboxim-cosmos` in
 ## Tests
 `cd api && npm test` · `cd web && npx ng test --watch=false`
 
-## Deploy
-`az login`, install [azd](https://aka.ms/azd), then `azd up`.
+## Deploy (dev)
+Live site: https://witty-forest-0e9d3431e.6.azurestaticapps.net · API: https://cb-dev-api-d5proe.azurewebsites.net/api
+
+```bash
+az deployment group create --subscription 6a88da8f-a3ab-49f5-92b7-097a0c5e2a39 -g chatterbox-rg --template-file infra/main.bicep --parameters environmentName=dev
+```
+
+```bash
+bash scripts/deploy-api.sh
+```
+
+```bash
+bash scripts/deploy-web.sh
+```
 
 ## Auth
 Microsoft Entra External ID tenant `chatterboxim`, app registration `chatterbox-spa`, user flow `signupsignin`.
-Before deploying: add the production `/auth-callback` redirect URI to the app and set `apiBaseUrl` for the production build.
+New web origins need an `/auth-callback` SPA redirect URI on the app registration and a CORS entry in `infra/main.bicep`.
