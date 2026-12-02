@@ -3,6 +3,10 @@ targetScope = 'resourceGroup'
 @description('Short environment name, e.g. dev or prod')
 param environmentName string
 param location string = resourceGroup().location
+param cosmosAccountName string = 'chatterboxim-cosmos'
+param entraTenantSubdomain string = 'chatterboxim'
+param entraTenantId string = '277b86a7-439c-46e4-83b0-5408b3d505ad'
+param entraClientId string = '55d73195-c930-4dbd-80f7-b910f444acf6'
 
 var token = toLower(uniqueString(subscription().id, resourceGroup().id, environmentName))
 var prefix = 'cb-${environmentName}'
@@ -32,13 +36,13 @@ resource storage 'Microsoft.Storage/storageAccounts@2023-05-01' = {
   }
 }
 
-resource cosmos 'Microsoft.DocumentDB/databaseAccounts@2024-11-15' = {
-  name: '${prefix}-cosmos-${take(token, 6)}'
+resource cosmos 'Microsoft.DocumentDB/databaseAccounts@2024-12-01-preview' = {
+  name: cosmosAccountName
   location: location
   kind: 'GlobalDocumentDB'
   properties: {
     databaseAccountOfferType: 'Standard'
-    capabilities: [{ name: 'EnableServerless' }]
+    capacityMode: 'Serverless'
     consistencyPolicy: { defaultConsistencyLevel: 'Session' }
     locations: [{ locationName: location, failoverPriority: 0 }]
     disableLocalAuth: true
@@ -118,7 +122,11 @@ resource func 'Microsoft.Web/sites@2024-04-01' = {
       runtime: { name: 'node', version: '22' }
     }
     siteConfig: {
+      cors: { allowedOrigins: ['https://${swa.properties.defaultHostname}'] }
       appSettings: [
+        { name: 'ENTRA_TENANT_SUBDOMAIN', value: entraTenantSubdomain }
+        { name: 'ENTRA_TENANT_ID', value: entraTenantId }
+        { name: 'ENTRA_CLIENT_ID', value: entraClientId }
         { name: 'AzureWebJobsStorage__accountName', value: storage.name }
         { name: 'AzureWebJobsStorage__credential', value: 'managedidentity' }
         { name: 'AzureWebJobsStorage__clientId', value: identity.properties.clientId }
@@ -167,14 +175,8 @@ resource swa 'Microsoft.Web/staticSites@2024-04-01' = {
   name: '${prefix}-web-${take(token, 6)}'
   location: 'westus2'
   tags: { 'azd-service-name': 'web' }
-  sku: { name: 'Standard', tier: 'Standard' }
+  sku: { name: 'Free', tier: 'Free' }
   properties: {}
-}
-
-resource swaBackend 'Microsoft.Web/staticSites/linkedBackends@2024-04-01' = {
-  parent: swa
-  name: 'api'
-  properties: { backendResourceId: func.id, region: location }
 }
 
 output apiUrl string = 'https://${func.properties.defaultHostName}'
