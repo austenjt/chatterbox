@@ -122,7 +122,7 @@ bash scripts/deploy-web.sh
 
 This builds the web app, reads the Static Web App deployment token with your `az` login (it is not stored), and uploads `web/dist/web/browser` to the production environment.
 
-Both scripts filter command output through pipes, so a failed build or upload may not stop them or give a non-zero exit code. Read the output, then check: `/api/health` returns 200, the site loads and you can sign in, and a message appears in a second tab.
+Each script stops at the first failed step, shows that step's output and exits with a non-zero code. After both succeed, check: `/api/health` returns 200, the site loads and you can sign in, and a message appears in a second tab.
 
 ### Infrastructure
 
