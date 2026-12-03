@@ -40,6 +40,8 @@ export function memoryChatStore(users: User[] = []): ChatStore {
       return members;
     },
     deleteRoom: async (r) => void rooms.delete(r.id),
+    listClosedRooms: async () => [...rooms.values()].filter((r) => r.closed).map((r) => ({ ...r })),
+    removeMessage: async (r, id) => void messages.delete(key(r, id)),
     takeSeat: async (r) => {
       const room = rooms.get(r.id)!;
       if (room.acceptsMembers === false || (room.maxMembers && room.memberCount >= room.maxMembers)) return false;

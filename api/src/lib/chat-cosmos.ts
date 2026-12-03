@@ -80,6 +80,8 @@ export const cosmosChatStore: ChatStore = {
     return [...new Set(members.map((m) => m.userId))];
   },
   deleteRoom: (room) => remove('rooms', room.id, room.communityId),
+  listClosedRooms: () => query<Room>('rooms', { query: 'SELECT TOP 20 * FROM c WHERE c.closed = true' }),
+  removeMessage: (roomId, id) => remove('messages', id, roomId),
   getBan: (roomId, userId) => read<Ban>('bans', userId, roomId),
   listBans: (roomId) => query<Ban>('bans', { query: 'SELECT TOP 200 * FROM c' }, roomId),
   async saveBan(ban) {

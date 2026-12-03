@@ -24,6 +24,8 @@ export interface ChatStore {
   /** Deletes everything kept for a room except the room itself, and resolves who was in it. */
   purgeRoom(roomId: string): Promise<string[]>;
   deleteRoom(room: Room): Promise<void>;
+  /** Rooms marked closed that are still stored, in any community. */
+  listClosedRooms(): Promise<Room[]>;
   getMembership(userId: string, roomId: string): Promise<Membership | undefined>;
   listMemberships(userId: string): Promise<Membership[]>;
   listRoomMemberships(roomId: string): Promise<Membership[]>;
@@ -32,6 +34,8 @@ export interface ChatStore {
   getUsers(ids: string[]): Promise<User[]>;
   getMessage(roomId: string, id: string): Promise<Message | undefined>;
   createMessage(m: Message): Promise<boolean>;
+  /** Removes the row altogether. Removing what is already gone is fine. */
+  removeMessage(roomId: string, id: string): Promise<void>;
   /** With `after`: ids above it, ascending. Otherwise newest first, below `before` when given. */
   listMessages(roomId: string, q: { before?: string; after?: string; limit: number }): Promise<Message[]>;
   /** Resolves false when the message changed since it was read. */
@@ -145,6 +149,34 @@ async function closeRoom(store: ChatStore, room: Room) {
   // A community goes with its last room.
   if (!(await store.listRooms(room.communityId)).length) await store.deleteCommunity(room.communityId);
   return members;
+}
+
+/**
+ * Finishes deletions that stopped halfway: a closed room nobody can reach, with messages or members still stored.
+ * Resolves who was still listed in each room, so they can be told.
+ */
+export async function sweepClosedRooms(store: ChatStore, onError: (roomId: string, err: unknown) => void = () => {}) {
+  const swept: { roomId: string; members: string[] }[] = [];
+  for (const room of await store.listClosedRooms()) {
+    try {
+      // Someone may have created a new room at this address since the list was read.
+      const stillClosed = async () => (await store.getRoom(room.communityId, room.id))?.closed === true;
+      if (!(await stillClosed())) continue;
+      const members = await store.purgeRoom(room.id);
+      if (!(await stillClosed())) continue;
+      await store.deleteRoom(room);
+      const community = await store.getCommunity(room.communityId);
+      // A community newer than the room only shares its address, and stays.
+      if (community && community.createdAt <= room.createdAt && !(await store.listRooms(community.id)).length) {
+        await store.deleteCommunity(community.id);
+      }
+      swept.push({ roomId: room.id, members });
+    } catch (err) {
+      // One room failing must not hold up the rest. The next sweep tries it again.
+      onError(room.id, err);
+    }
+  }
+  return swept;
 }
 
 export async function createRoom(store: ChatStore, userId: string, input: z.output<typeof newRoom>) {

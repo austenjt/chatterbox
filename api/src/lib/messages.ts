@@ -1,7 +1,7 @@
 import { decodeTime, monotonicFactory } from 'ulid';
 import { z } from 'zod';
 import { Membership, Message, MessagePage } from '../models/chat';
-import { ChatStore, requireMember } from './chat';
+import { ChatStore, findRoom, requireMember } from './chat';
 import { HttpError } from './http';
 import { resolveMentions } from './mentions';
 import { requireAuthority } from './roles';
@@ -62,7 +62,16 @@ export async function sendMessage(
     createdAt: new Date(now).toISOString(),
     ...(input.id && input.id !== id ? { clientId: input.id } : {}),
   };
-  if (await store.createMessage(message)) return message;
+  if (await store.createMessage(message)) {
+    // The room may have closed, and been emptied, while this was being written.
+    try {
+      await findRoom(store, roomId);
+    } catch (err) {
+      if (err instanceof HttpError && err.status === 404) await store.removeMessage(roomId, id);
+      throw err;
+    }
+    return message;
+  }
   const raced = await stored(id);
   if (raced) return publicMessage(raced);
   throw new HttpError(409, 'That message id is taken');

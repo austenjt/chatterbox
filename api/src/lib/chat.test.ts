@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import * as chat from './chat';
 import { memoryChatStore } from './chat-memory';
+import { sendMessage } from './messages';
 
 const user = (id: string) => ({ id, username: id, displayName: id, email: `${id}@example.com`, createdAt: '', lastSeenAt: '' });
 
@@ -158,5 +159,56 @@ describe('communities and rooms', () => {
   it('validates input', () => {
     expect(chat.newCommunity.safeParse({ slug: 'explore', name: 'Nope' }).success).toBe(false);
     expect(chat.newRoom.safeParse({ communityId: 'angular', slug: 'a b', name: 'ab' }).success).toBe(false);
+  });
+});
+
+describe('closed rooms', () => {
+  const input = { id: undefined, text: 'hello' };
+  const author = { username: 'ann', displayName: 'Ann' };
+  const roomId = 'angular~core';
+  let store: ReturnType<typeof memoryChatStore>;
+
+  beforeEach(async () => {
+    store = memoryChatStore();
+    await chat.createCommunity(store, 'ann', { slug: 'angular', name: 'Angular' });
+    await chat.createRoom(store, 'ann', { communityId: 'angular', slug: 'core', name: 'Core', topic: '' });
+    await sendMessage(store, 'ann', author, roomId, input);
+  });
+
+  const messagesLeft = async () => (await store.listMessages(roomId, { limit: 10 })).length;
+
+  it('deletes the messages when the owner leaves', async () => {
+    await chat.leaveRoom(store, 'ann', roomId);
+    expect(await messagesLeft()).toBe(0);
+  });
+
+  it('finishes a deletion that failed halfway', async () => {
+    const purge = store.purgeRoom;
+    store.purgeRoom = async () => {
+      throw new Error('database unavailable');
+    };
+    await expect(chat.leaveRoom(store, 'ann', roomId)).rejects.toThrow('database unavailable');
+    expect(await messagesLeft()).toBe(1);
+
+    store.purgeRoom = purge;
+    expect(await chat.sweepClosedRooms(store)).toEqual([{ roomId, members: ['ann'] }]);
+    expect(await messagesLeft()).toBe(0);
+    expect(await store.getRoom('angular', roomId)).toBeUndefined();
+    expect(await store.getCommunity('angular')).toBeUndefined();
+  });
+
+  it('leaves open rooms alone', async () => {
+    expect(await chat.sweepClosedRooms(store)).toEqual([]);
+    expect(await messagesLeft()).toBe(1);
+  });
+
+  it('does not keep a message written while the room was closing', async () => {
+    const create = store.createMessage;
+    store.createMessage = async (m) => {
+      await chat.leaveRoom(store, 'ann', roomId);
+      return create(m);
+    };
+    await expect(sendMessage(store, 'ann', author, roomId, input)).rejects.toThrow('Room not found');
+    expect(await messagesLeft()).toBe(0);
   });
 });

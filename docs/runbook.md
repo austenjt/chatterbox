@@ -75,6 +75,9 @@ az deployment group create --subscription 6a88da8f-a3ab-49f5-92b7-097a0c5e2a39 -
 ## Backups
 Cosmos DB uses periodic backup: every 4 hours, kept for **8 hours**. A restore is requested through Azure support. For longer or self-service recovery, switch the account to continuous backup (a one-way change with its own cost).
 
+## Deleted rooms
+When the owner leaves, the room and its messages are deleted at once. If that stops partway, the hourly `sweepClosedRooms` function finishes it.
+
 ## Rate limits
 Per signed-in user, set in `api/src/lib/rate-limit.ts` and counted in the `limits` container. Over the limit the API answers 429 with `retry-after`.
 

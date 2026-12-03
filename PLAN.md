@@ -87,7 +87,7 @@ No MVP endpoints remain. Routes are prefixed `/api`, validation uses `zod`, and 
 
 **SignalR events still to add (server to client):** `presence.changed` (post-MVP).
 
-**Functions still to add:** (later) a timer trigger for housekeeping.
+**Functions still to add:** none.
 
 **Cross-cutting rules for new routes:** a per-user rate limit on anything that writes, validated input, and no unsanitised HTML.
 
@@ -136,7 +136,7 @@ Phases 0 to 6 are built. What is left:
 - Message list virtualisation (`@angular/cdk/scrolling`): variable-height Markdown rows need care, and history is loaded 50 at a time.
 - Edits and deletions made while disconnected are re-read only for the latest 50 loaded messages; older ones update on reload.
 - Reports and the blocked list refresh when the room panel opens or you act in it, not live.
-- Deleting a very large room happens within one request; if it fails partway, the room stays hidden and creating it again clears the remains.
+- Deleting a very large room happens within one request; if it fails partway, the room stays hidden until the hourly sweep finishes the job.
 - Longer database backup retention (see the runbook).
 
 ### Later, if the site grows a lot
