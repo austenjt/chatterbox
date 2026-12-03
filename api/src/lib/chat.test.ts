@@ -32,40 +32,52 @@ describe('communities and rooms', () => {
     expect((await chat.findRoom(store, 'angular~core')).topic).toBe('');
   });
 
-  it('hides rooms that are not public from search, but not from people with the link', async () => {
+  it('hides a room that is not public from search, and its members from outsiders, but not from people with the link', async () => {
     await expect(chat.changeRoom(store, 'bob', 'angular~core', { isPublic: false })).rejects.toMatchObject({ status: 403 });
     await chat.changeRoom(store, 'ann', 'angular~core', { isPublic: false });
     expect(await store.searchRooms('')).toEqual([]);
-    expect(await chat.roomDetails(store, 'angular~core')).toMatchObject({ isPublic: false, communityIsPublic: true });
+    expect(await chat.roomMembers(store, 'bob', 'angular~core')).toEqual([]);
     await chat.joinRoom(store, 'bob', 'angular~core');
-    expect(await chat.myRooms(store, 'bob')).toHaveLength(1);
+    expect(await chat.roomMembers(store, 'bob', 'angular~core')).toHaveLength(2);
   });
 
-  it('allows no public room in a community that is not public', async () => {
-    await expect(chat.changeCommunity(store, 'bob', 'angular', { isPublic: false })).rejects.toMatchObject({ status: 403 });
-    expect(await chat.changeCommunity(store, 'ann', 'angular', { isPublic: false })).toEqual(['angular~core']);
-    expect(await store.searchRooms('')).toEqual([]);
-    expect(await chat.visibleCommunities(store, 'bob')).toEqual([]);
-    expect(await chat.visibleCommunities(store, 'ann')).toHaveLength(1);
-    await expect(chat.changeRoom(store, 'ann', 'angular~core', { isPublic: true })).rejects.toMatchObject({ status: 409 });
-    await chat.createRoom(store, 'ann', { communityId: 'angular', slug: 'cli', name: 'cli', topic: '' });
-    expect(await store.searchRooms('')).toEqual([]);
-    // Public again: rooms stay hidden until each is switched on.
-    await chat.changeCommunity(store, 'ann', 'angular', { isPublic: true });
-    expect(await store.searchRooms('')).toEqual([]);
-    await chat.changeRoom(store, 'ann', 'angular~cli', { isPublic: true });
-    expect((await store.searchRooms('')).map((r) => r.id)).toEqual(['angular~cli']);
+  it('refuses newcomers to a room that takes none, without affecting members', async () => {
+    await chat.joinRoom(store, 'bob', 'angular~core');
+    await chat.changeRoom(store, 'ann', 'angular~core', { acceptsMembers: false });
+    await expect(chat.joinRoom(store, 'eve', 'angular~core')).rejects.toMatchObject({ status: 403, message: 'This room is not accepting new members' });
+    await expect(chat.joinRoom(store, 'bob', 'angular~core')).resolves.toBeUndefined();
+    expect((await chat.findRoom(store, 'angular~core')).memberCount).toBe(2);
+    await chat.changeRoom(store, 'ann', 'angular~core', { acceptsMembers: true });
+    await chat.joinRoom(store, 'eve', 'angular~core');
+  });
+
+  it('holds a room to its maximum size', async () => {
+    await chat.changeRoom(store, 'ann', 'angular~core', { maxMembers: 2 });
+    await chat.joinRoom(store, 'bob', 'angular~core');
+    await expect(chat.joinRoom(store, 'eve', 'angular~core')).rejects.toMatchObject({ status: 403, message: 'This room is full: it is limited to 2 members' });
+    // Lowering the limit removes nobody.
+    await chat.changeRoom(store, 'ann', 'angular~core', { maxMembers: 1 });
+    expect(await chat.myRooms(store, 'bob')).toHaveLength(1);
+    await chat.changeRoom(store, 'ann', 'angular~core', { maxMembers: null });
+    await chat.joinRoom(store, 'eve', 'angular~core');
+    expect((await chat.findRoom(store, 'angular~core')).memberCount).toBe(3);
+  });
+
+  it('checks room settings', () => {
+    expect(chat.roomChange.safeParse({ maxMembers: 0 }).success).toBe(false);
+    expect(chat.roomChange.safeParse({ maxMembers: 2.5 }).success).toBe(false);
+    expect(chat.roomChange.safeParse({ maxMembers: null }).success).toBe(true);
+    expect(chat.roomChange.safeParse({}).success).toBe(false);
   });
 
   it('keeps a hidden room visible to the people already in it', async () => {
     await chat.joinRoom(store, 'bob', 'angular~core');
-    await chat.changeCommunity(store, 'ann', 'angular', { isPublic: false });
+    await chat.changeRoom(store, 'ann', 'angular~core', { isPublic: false });
     const seen = async (who: string, q = '') => (await chat.findRooms(store, who, { q })).map((r) => r.id);
     expect(await seen('bob')).toEqual(['angular~core']);
     expect(await seen('bob', 'CO')).toEqual(['angular~core']);
     expect(await seen('bob', 'zzz')).toEqual([]);
     expect(await seen('eve')).toEqual([]);
-    expect(await chat.visibleCommunities(store, 'bob')).toHaveLength(1);
     expect((await chat.findRooms(store, 'bob', { q: '' }))[0]).not.toHaveProperty('role');
     await chat.leaveRoom(store, 'bob', 'angular~core');
     expect(await seen('bob')).toEqual([]);
@@ -121,11 +133,11 @@ describe('communities and rooms', () => {
     await store.markRoomClosed(await chat.findRoom(store, 'angular~core'));
     expect(await chat.myRooms(store, 'bob')).toEqual([]);
     await chat.createRoom(store, 'ann', { communityId: 'angular', slug: 'core', name: 'core', topic: '' });
-    expect(await chat.roomMembers(store, 'angular~core')).toMatchObject([{ id: 'ann', role: 'owner' }]);
+    expect(await chat.roomMembers(store, 'ann', 'angular~core')).toMatchObject([{ id: 'ann', role: 'owner' }]);
   });
 
   it('never exposes member emails', async () => {
-    const members = await chat.roomMembers(store, 'angular~core');
+    const members = await chat.roomMembers(store, 'ann', 'angular~core');
     expect(members).toEqual([{ id: 'ann', username: 'ann', displayName: 'ann', role: 'owner' }]);
   });
 

@@ -8,20 +8,7 @@ import { cosmosUserStore, upsertUser } from '../lib/users';
 
 route('myRooms', 'GET', 'me/rooms', async (_req, p) => ok(await chat.myRooms(store, p.userId)));
 
-route('listCommunities', 'GET', 'communities', async (_req, p) => ok(await chat.visibleCommunities(store, p.userId)));
-
-route(
-  'updateCommunity',
-  'PATCH',
-  'communities/{communityId}',
-  async (req, p, ctx) => {
-    const input = await readBody(req, chat.communityChange);
-    const rooms = await chat.changeCommunity(store, p.userId, req.params.communityId, input);
-    ctx.extraOutputs.set(signalrOutput, rooms.map(roomUpdated));
-    return { status: 204 };
-  },
-  { extraOutputs: [signalrOutput], limit: limits.change },
-);
+route('listCommunities', 'GET', 'communities', async () => ok(await store.listCommunities()));
 
 route(
   'createCommunity',
@@ -95,6 +82,6 @@ route(
   { extraOutputs: [signalrOutput], limit: limits.membership },
 );
 
-route('roomMembers', 'GET', 'rooms/{roomId}/members', async (req) =>
-  ok(await chat.roomMembers(store, req.params.roomId)),
+route('roomMembers', 'GET', 'rooms/{roomId}/members', async (req, p) =>
+  ok(await chat.roomMembers(store, p.userId, req.params.roomId)),
 );

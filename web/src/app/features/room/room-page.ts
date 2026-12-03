@@ -3,7 +3,7 @@ import { Component, computed, effect, inject, input, linkedSignal, signal, untra
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { ChatApi, Member, RoomDetails, api, errorText } from '../../core/api/chat.api';
+import { ChatApi, Member, RoomDetails, api, errorText, joinRefusal } from '../../core/api/chat.api';
 import { RoomsStore } from '../../core/api/rooms.store';
 import { SignalRService } from '../../core/realtime/signalr.service';
 import { ChatStore } from '../chat/chat.store';
@@ -14,12 +14,12 @@ import { linksIn } from '../chat/links';
 import { avatarColor } from '../../shared/avatar';
 import { RoomPeople } from './room-people';
 import { RoomTopic } from './room-topic';
-import { RoomVisibility } from './room-visibility';
+import { RoomSettingsPanel } from './room-settings';
 import { Logo } from '../../shared/logo';
 
 @Component({
   selector: 'app-room-page',
-  imports: [MessageList, Composer, Logo, RoomPeople, RoomTopic, RoomVisibility],
+  imports: [MessageList, Composer, Logo, RoomPeople, RoomTopic, RoomSettingsPanel],
   host: { '(document:keydown.escape)': 'closeOverlay()' },
   providers: [ChatStore, ReadMarker],
   templateUrl: './room-page.html',
@@ -48,6 +48,7 @@ export class RoomPage {
   protected readonly color = avatarColor;
   protected readonly myRole = computed(() => this.store.find(this.roomId())?.role ?? 'member');
   protected readonly myId = computed(() => (this.store.me.hasValue() ? this.store.me.value().id : ''));
+  protected readonly refusal = computed(() => (this.details.hasValue() ? joinRefusal(this.details.value()) : null));
   protected readonly isOwner = computed(() => this.myRole() === 'owner');
   private readonly list = viewChild(MessageList);
   /** Newest first, from the messages loaded so far. */
@@ -98,8 +99,10 @@ export class RoomPage {
     this.members.reload();
   }
 
-  protected join() {
-    return this.run(() => firstValueFrom(this.chat.join(this.roomId())));
+  protected async join() {
+    await this.run(() => firstValueFrom(this.chat.join(this.roomId())));
+    // Refused: the room may have filled or closed since it was read.
+    if (this.error()) this.details.reload();
   }
 
   protected leave() {

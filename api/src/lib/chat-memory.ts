@@ -40,12 +40,17 @@ export function memoryChatStore(users: User[] = []): ChatStore {
       return members;
     },
     deleteRoom: async (r) => void rooms.delete(r.id),
+    takeSeat: async (r) => {
+      const room = rooms.get(r.id)!;
+      if (room.acceptsMembers === false || (room.maxMembers && room.memberCount >= room.maxMembers)) return false;
+      room.memberCount++;
+      return true;
+    },
     listCommunities: async () => [...communities.values()],
     createCommunity: async (c) => add(communities, c.id, c),
     deleteCommunity: async (id) => void communities.delete(id),
-    setCommunityPublic: async (id, isPublic) => void (communities.get(id)!.isPublic = isPublic),
     listRooms: async (communityId) => [...rooms.values()].filter((r) => r.communityId === communityId && !r.closed),
-    getRoom: async (_c, id) => rooms.get(id),
+    getRoom: async (_c, id) => rooms.has(id) ? { ...rooms.get(id)! } : undefined,
     searchRooms: async (q, communityId) =>
       [...rooms.values()].filter((r) => !r.closed && r.isPublic !== false && r.name.includes(q) && (!communityId || r.communityId === communityId)),
     createRoom: async (r) => add(rooms, r.id, { ...r }),

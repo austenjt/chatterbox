@@ -10,15 +10,16 @@ export interface ChatStore {
   /** Resolves false when the id is already taken. */
   createCommunity(c: Community): Promise<boolean>;
   deleteCommunity(id: string): Promise<void>;
-  setCommunityPublic(id: string, isPublic: boolean): Promise<void>;
   getRoom(communityId: string, roomId: string): Promise<Room | undefined>;
   /** Public rooms only. */
   searchRooms(q: string, communityId?: string): Promise<Room[]>;
   /** Every room of a community, public or not. */
   listRooms(communityId: string): Promise<Room[]>;
   createRoom(r: Room): Promise<boolean>;
-  updateRoom(room: Room, changes: Partial<Pick<Room, 'topic' | 'isPublic'>>): Promise<void>;
+  updateRoom(room: Room, changes: Partial<Pick<Room, 'topic' | 'isPublic' | 'acceptsMembers' | 'maxMembers'>>): Promise<void>;
   addMemberCount(room: Room, delta: number): Promise<void>;
+  /** Counts one more member, in one step with checking that the room takes one. Resolves false if it does not. */
+  takeSeat(room: Room): Promise<boolean>;
   markRoomClosed(room: Room): Promise<void>;
   /** Deletes everything kept for a room except the room itself, and resolves who was in it. */
   purgeRoom(roomId: string): Promise<string[]>;
@@ -65,9 +66,13 @@ const topic = z.string().trim().max(200);
 
 export const newRoom = z.object({ communityId: slug, slug, name, topic: topic.default('') });
 export const roomChange = z
-  .object({ topic: topic.optional(), isPublic: z.boolean().optional() })
-  .refine((c) => c.topic !== undefined || c.isPublic !== undefined, 'nothing to change');
-export const communityChange = z.object({ isPublic: z.boolean() });
+  .object({
+    topic: topic.optional(),
+    isPublic: z.boolean().optional(),
+    acceptsMembers: z.boolean().optional(),
+    maxMembers: z.number().int().min(1).max(10_000).nullable().optional(),
+  })
+  .refine((c) => Object.values(c).some((v) => v !== undefined), 'nothing to change');
 
 export async function createCommunity(store: ChatStore, userId: string, input: z.output<typeof newCommunity>) {
   const community: Community = { id: input.slug, name: input.name, ownerId: userId, createdAt: new Date().toISOString() };
@@ -84,11 +89,24 @@ export async function findRoom(store: ChatStore, roomId: string): Promise<Room> 
   return room;
 }
 
+/** Why a person who is not in the room cannot join it now, if they cannot. */
+function refusal(room: Room) {
+  if (room.acceptsMembers === false) return 'This room is not accepting new members';
+  if (room.maxMembers && room.memberCount >= room.maxMembers) return `This room is full: it is limited to ${room.maxMembers} members`;
+  return undefined;
+}
+
 export async function joinRoom(store: ChatStore, userId: string, roomId: string) {
   const room = await findRoom(store, roomId);
   if (await store.getBan(roomId, userId)) throw new HttpError(403, 'You were removed from this room');
+  // The limits are for newcomers.
+  if (await store.getMembership(userId, roomId)) return;
   // Whoever created the room owns it.
   const role: Membership['role'] = room.createdBy === userId ? 'owner' : 'member';
+  if (role === 'owner') await store.addMemberCount(room, 1);
+  else if (!(await store.takeSeat(room))) {
+    throw new HttpError(403, refusal(await findRoom(store, roomId)) ?? 'This room is not accepting new members');
+  }
   const now = Date.now();
   const added = await store.createMembership({
     id: roomId,
@@ -98,7 +116,8 @@ export async function joinRoom(store: ChatStore, userId: string, roomId: string)
     joinedAt: new Date(now).toISOString(),
     lastReadMessageId: cursorAt(now),
   });
-  if (added) await store.addMemberCount(room, 1);
+  // Joined twice at once: give the seat back.
+  if (!added) await store.addMemberCount(room, -1);
 }
 
 /** When the owner leaves, the room is deleted: resolves everyone who was in it. Otherwise resolves nothing. */
@@ -132,7 +151,6 @@ export async function createRoom(store: ChatStore, userId: string, input: z.outp
     memberCount: 0,
     createdBy: userId,
     createdAt: new Date().toISOString(),
-    isPublic: community.isPublic !== false,
   };
   if (!(await store.createRoom(room))) {
     // A deletion that failed halfway leaves a closed room behind, which may be replaced.
@@ -154,12 +172,6 @@ export async function requireMember(store: ChatStore, userId: string, roomId: st
   return membership;
 }
 
-/** Communities that are public, the user's own, and those with a room the user is in. */
-export async function visibleCommunities(store: ChatStore, userId: string) {
-  const joined = new Set((await store.listMemberships(userId)).map((m) => m.roomId.split('~')[0]));
-  return (await store.listCommunities()).filter((c) => c.isPublic !== false || c.ownerId === userId || joined.has(c.id));
-}
-
 /** Public rooms, and those the user is already in: to a member, a room is never hidden. */
 export async function findRooms(store: ChatStore, userId: string, { q, communityId }: z.output<typeof roomSearch>): Promise<Room[]> {
   const [listed, mine] = await Promise.all([store.searchRooms(q, communityId), myRooms(store, userId)]);
@@ -179,30 +191,16 @@ export async function findRooms(store: ChatStore, userId: string, { q, community
 
 export async function roomDetails(store: ChatStore, roomId: string): Promise<RoomDetails> {
   const room = await findRoom(store, roomId);
-  const community = await store.getCommunity(room.communityId);
-  return { ...room, isPublic: room.isPublic !== false, communityIsPublic: community?.isPublic !== false };
+  return { ...room, isPublic: room.isPublic !== false, acceptsMembers: room.acceptsMembers !== false, maxMembers: room.maxMembers ?? null };
 }
 
-/** The owner changes a room's topic or whether it is listed publicly. */
+/** The owner changes a room's topic, whether it is listed publicly, or who may still join. */
 export async function changeRoom(store: ChatStore, userId: string, roomId: string, changes: z.output<typeof roomChange>) {
   const { role } = await requireMember(store, userId, roomId);
   if (role !== 'owner') throw new HttpError(403, 'Only the room owner can change the room');
   const room = await roomDetails(store, roomId);
-  if (changes.isPublic && !room.communityIsPublic) throw new HttpError(409, 'Make the community public first');
   await store.updateRoom(room, changes);
-  return { ...room, ...changes };
-}
-
-/** Hiding a community hides all its rooms. Showing it again leaves each room as it is. Resolves the rooms that changed. */
-export async function changeCommunity(store: ChatStore, userId: string, communityId: string, { isPublic }: z.output<typeof communityChange>) {
-  const community = /^[a-z0-9-]{1,40}$/.test(communityId) ? await store.getCommunity(communityId) : undefined;
-  if (!community) throw new HttpError(404, 'Community not found');
-  if (community.ownerId !== userId) throw new HttpError(403, 'Only the community owner can change it');
-  const rooms = await store.listRooms(communityId);
-  // Rooms first, so that none is ever public inside a community that is not.
-  if (!isPublic) for (const room of rooms) await store.updateRoom(room, { isPublic: false });
-  await store.setCommunityPublic(communityId, isPublic);
-  return rooms.map((r) => r.id);
+  return roomDetails(store, roomId);
 }
 
 export async function myRooms(store: ChatStore, userId: string) {
@@ -216,8 +214,10 @@ export async function myRooms(store: ChatStore, userId: string) {
   return rooms.filter((r) => !!r).sort((a, b) => a.id.localeCompare(b.id));
 }
 
-export async function roomMembers(store: ChatStore, roomId: string): Promise<Member[]> {
-  await findRoom(store, roomId);
+export async function roomMembers(store: ChatStore, userId: string, roomId: string): Promise<Member[]> {
+  const room = await findRoom(store, roomId);
+  // Who is in a room that is not public is for its members only.
+  if (room.isPublic === false && !(await store.getMembership(userId, roomId))) return [];
   const memberships = await store.listRoomMemberships(roomId);
   const users = new Map((await store.getUsers(memberships.map((m) => m.userId))).map((u) => [u.id, u]));
   return memberships.flatMap((m) => {

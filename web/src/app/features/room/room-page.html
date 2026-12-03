@@ -26,7 +26,7 @@
       <div class="pane-body empty">
         @if (!store.loading()) {
           <app-logo [size]="64" />
-          <p>Join this room to read and send messages.</p>
+          <p>{{ refusal() ?? 'Join this room to read and send messages.' }}</p>
         }
       </div>
     }
@@ -35,7 +35,7 @@
         <p class="error" role="alert">{{ error() }}</p>
       }
       @if (!joined() && !store.loading()) {
-        <button type="button" class="btn" [disabled]="busy()" (click)="join()">Join room</button>
+        <button type="button" class="btn" [disabled]="busy() || !!refusal()" (click)="join()">Join room</button>
       } @else {
         @for (id of [details.value().id]; track id) {
           <app-composer
@@ -59,7 +59,7 @@
         (saved)="details.set($event)"
       />
       @if (isOwner()) {
-        <app-room-visibility [room]="details.value()" (changed)="details.reload()" />
+        <app-room-settings [room]="details.value()" (saved)="details.set($event)" />
       }
       <app-room-people
         [roomId]="details.value().id"

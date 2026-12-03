@@ -1,7 +1,7 @@
 import { httpResource } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Room, api, roomLink } from '../../core/api/chat.api';
+import { Room, api, joinRefusal, roomLink } from '../../core/api/chat.api';
 import { RoomsStore } from '../../core/api/rooms.store';
 
 @Component({
@@ -20,6 +20,9 @@ import { RoomsStore } from '../../core/api/rooms.store';
               <a [routerLink]="roomLink(room)">{{ room.communityId }}/{{ room.name }}</a>
               <span>{{ room.topic }}</span>
               <small>{{ room.memberCount }} member(s){{ store.isMember(room.id) ? ' · joined' : '' }}</small>
+              @if (!store.isMember(room.id) && refusal(room); as why) {
+                <small>{{ why }}</small>
+              }
             </li>
           } @empty {
             <li>No rooms found. Try another search, or start a community from the room list.</li>
@@ -42,6 +45,7 @@ import { RoomsStore } from '../../core/api/rooms.store';
 export class Explore {
   protected readonly store = inject(RoomsStore);
   protected readonly roomLink = roomLink;
+  protected readonly refusal = joinRefusal;
   protected readonly q = signal('');
   protected readonly rooms = httpResource<Room[]>(() => ({ url: api('/rooms'), params: { q: this.q().trim() } }));
 }

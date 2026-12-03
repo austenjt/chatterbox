@@ -95,9 +95,6 @@ export const cosmosChatStore: ChatStore = {
   listCommunities: () => query<Community>('communities', { query: 'SELECT TOP 100 * FROM c' }),
   createCommunity: (community) => create('communities', community),
   deleteCommunity: (id) => remove('communities', id, id),
-  async setCommunityPublic(id, isPublic) {
-    await c('communities').item(id, id).patch([{ op: 'set', path: '/isPublic', value: isPublic }]);
-  },
   listRooms: (communityId) => query<Room>('rooms', { query: 'SELECT * FROM c WHERE NOT IS_DEFINED(c.closed)' }, communityId),
   getRoom: (communityId, roomId) => read<Room>('rooms', roomId, communityId),
   searchRooms: (q, communityId) =>
@@ -110,6 +107,19 @@ export const cosmosChatStore: ChatStore = {
       communityId,
     ),
   createRoom: (room) => create('rooms', room),
+  async takeSeat(room) {
+    try {
+      await c('rooms').item(room.id, room.communityId).patch({
+        condition:
+          'FROM c WHERE (NOT IS_DEFINED(c.acceptsMembers) OR c.acceptsMembers = true) AND (NOT IS_DEFINED(c.maxMembers) OR IS_NULL(c.maxMembers) OR c.memberCount < c.maxMembers)',
+        operations: [{ op: 'incr', path: '/memberCount', value: 1 }],
+      });
+      return true;
+    } catch (err) {
+      if ((err as { code?: number }).code === 412) return false;
+      throw err;
+    }
+  },
   async updateRoom(room, changes) {
     // A patch, so a member count changing at the same moment is not overwritten.
     await c('rooms')

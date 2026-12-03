@@ -3,7 +3,6 @@ export interface Community {
   name: string;
   ownerId: string;
   createdAt: string;
-  isPublic?: boolean; // absent means public
 }
 
 export interface Room {
@@ -16,11 +15,13 @@ export interface Room {
   createdBy: string;
   createdAt: string;
   closed?: boolean; // being deleted: treated as gone
-  isPublic?: boolean; // absent means public; never true in a community that is not
+  isPublic?: boolean; // absent means public: listed for people who are not in it
+  acceptsMembers?: boolean; // absent means yes
+  maxMembers?: number | null; // absent or null means no limit
 }
 
-/** A room as shown on its page, with both visibility settings spelled out. */
-export type RoomDetails = Room & { isPublic: boolean; communityIsPublic: boolean };
+/** A room as shown on its page, with its settings spelled out. */
+export type RoomDetails = Room & { isPublic: boolean; acceptsMembers: boolean; maxMembers: number | null };
 
 export interface Membership {
   id: string; // roomId
