@@ -1,5 +1,5 @@
 import { input, output } from '@azure/functions';
-import { Message } from '../models/chat';
+import { Message, ReadState } from '../models/chat';
 
 const hub = { hubName: 'chat', connectionStringSetting: 'AzureSignalRConnectionString' };
 
@@ -22,8 +22,15 @@ export const groupAction = (action: 'add' | 'remove', userId: string, roomId: st
   groupName: roomGroup(roomId),
 });
 
-export const messageCreated = (message: Message) => ({
-  target: 'message.created',
+const toRoom = (target: string) => (message: Message) => ({
+  target,
   groupName: roomGroup(message.roomId),
   arguments: [message],
 });
+
+export const messageCreated = toRoom('message.created');
+export const messageUpdated = toRoom('message.updated');
+export const messageDeleted = toRoom('message.deleted');
+
+/** Sent to every connection of one user. */
+export const unreadUpdated = (userId: string, state: ReadState) => ({ target: 'unread.updated', userId, arguments: [state] });

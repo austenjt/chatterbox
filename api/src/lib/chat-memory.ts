@@ -10,7 +10,17 @@ export function memoryChatStore(users: User[] = []): ChatStore {
   const messages = new Map<string, Message>();
   const key = (userId: string, roomId: string) => `${userId}|${roomId}`;
   const add = <T>(map: Map<string, T>, k: string, v: T) => (map.has(k) ? false : (map.set(k, v), true));
+  let version = 0;
+  const stamp = <T>(v: T) => ({ ...v, _etag: String(++version) });
+  const swap = <T extends { _etag?: string }>(map: Map<string, T>, k: string, v: T) =>
+    map.has(k) && map.get(k)!._etag === v._etag ? (map.set(k, stamp(v)), true) : false;
   return {
+    replaceMessage: async (m) => swap(messages, key(m.roomId, m.id), m),
+    replaceMembership: async (m) => swap(memberships, key(m.userId, m.roomId), m),
+    countMessages: async (roomId, userId, after) => {
+      const found = [...messages.values()].filter((m) => m.roomId === roomId && m.id > after && m.userId !== userId && !m.deletedAt);
+      return { unread: Math.min(found.length, 100), mentions: Math.min(found.filter((m) => m.mentions?.includes(userId)).length, 100) };
+    },
     getCommunity: async (id) => communities.get(id),
     listCommunities: async () => [...communities.values()],
     createCommunity: async (c) => add(communities, c.id, c),
@@ -21,10 +31,10 @@ export function memoryChatStore(users: User[] = []): ChatStore {
     getMembership: async (u, r) => memberships.get(key(u, r)),
     listMemberships: async (u) => [...memberships.values()].filter((m) => m.userId === u),
     listRoomMemberships: async (r) => [...memberships.values()].filter((m) => m.roomId === r),
-    createMembership: async (m) => add(memberships, key(m.userId, m.roomId), m),
+    createMembership: async (m) => add(memberships, key(m.userId, m.roomId), stamp(m)),
     deleteMembership: async (u, r) => memberships.delete(key(u, r)),
     getMessage: async (r, id) => messages.get(key(r, id)),
-    createMessage: async (m) => add(messages, key(m.roomId, m.id), m),
+    createMessage: async (m) => add(messages, key(m.roomId, m.id), stamp(m)),
     listMessages: async (roomId, { before, after, limit }) => {
       const all = [...messages.values()]
         .filter((m) => m.roomId === roomId && (!before || m.id < before) && (!after || m.id > after))

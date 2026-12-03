@@ -1,8 +1,9 @@
 import { decodeTime, monotonicFactory } from 'ulid';
 import { z } from 'zod';
 import { Message, MessagePage } from '../models/chat';
-import { ChatStore, findRoom } from './chat';
+import { ChatStore, requireMember } from './chat';
 import { HttpError } from './http';
+import { resolveMentions } from './mentions';
 
 const MAX_BYTES = 4096;
 const MAX_CLOCK_SKEW_MS = 5 * 60_000;
@@ -10,21 +11,22 @@ const nextId = monotonicFactory();
 
 const ulid = z.string().regex(/^[0-7][0-9A-HJKMNP-TV-Z]{25}$/, 'must be a ULID');
 
-export const newMessage = z.object({
-  id: ulid.optional(),
-  text: z
-    .string()
-    .refine((t) => t.trim().length > 0, 'is empty')
-    .refine((t) => Buffer.byteLength(t) <= MAX_BYTES, 'is over 4 KB'),
-});
-
 export const historyQuery = z
   .object({ before: ulid.optional(), after: ulid.optional(), limit: z.coerce.number().int().min(1).max(100).default(50) })
   .refine((q) => !(q.before && q.after), 'use either before or after');
 
-async function requireMember(store: ChatStore, userId: string, roomId: string) {
-  await findRoom(store, roomId);
-  if (!(await store.getMembership(userId, roomId))) throw new HttpError(403, 'Join the room first');
+const text = z
+  .string()
+  .refine((t) => t.trim().length > 0, 'is empty')
+  .refine((t) => Buffer.byteLength(t) <= MAX_BYTES, 'is over 4 KB');
+
+export const newMessage = z.object({ id: ulid.optional(), text });
+export const editedMessage = z.object({ text });
+
+/** A message as clients see it, without database bookkeeping. */
+export function publicMessage(m: Message): Message {
+  const { id, roomId, userId, author, createdAt, mentions, editedAt, deletedAt, clientId } = m;
+  return { id, roomId, userId, author, text: m.text, createdAt, mentions, editedAt, deletedAt, clientId };
 }
 
 /** Stores a message. Sending the same client id again returns the stored message. */
@@ -44,7 +46,7 @@ export async function sendMessage(
   };
   if (input.id) {
     const earlier = await stored(input.id);
-    if (earlier) return earlier;
+    if (earlier) return publicMessage(earlier);
   }
   // Ids order the history, so a client's id is only trusted when its clock roughly agrees.
   const usable = input.id && Math.abs(decodeTime(input.id) - now) <= MAX_CLOCK_SKEW_MS;
@@ -55,12 +57,13 @@ export async function sendMessage(
     userId,
     author: { username: author.username, displayName: author.displayName },
     text: input.text.trimEnd(),
+    mentions: await resolveMentions(store, roomId, userId, input.text),
     createdAt: new Date(now).toISOString(),
     ...(input.id && input.id !== id ? { clientId: input.id } : {}),
   };
   if (await store.createMessage(message)) return message;
   const raced = await stored(id);
-  if (raced) return raced;
+  if (raced) return publicMessage(raced);
   throw new HttpError(409, 'That message id is taken');
 }
 
@@ -73,5 +76,41 @@ export async function messageHistory(
   await requireMember(store, userId, roomId);
   const found = await store.listMessages(roomId, { before, after, limit: limit + 1 });
   const page = found.slice(0, limit);
-  return { messages: after ? page : page.reverse(), hasMore: found.length > limit };
+  return { messages: (after ? page : page.reverse()).map(publicMessage), hasMore: found.length > limit };
+}
+
+/** Applies a change to the caller's own message, retrying if someone else wrote it meanwhile. */
+async function changeOwn(
+  store: ChatStore,
+  userId: string,
+  roomId: string,
+  id: string,
+  change: (m: Message) => Promise<Message | undefined>,
+): Promise<Message> {
+  await requireMember(store, userId, roomId);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const message = ulid.safeParse(id).success ? await store.getMessage(roomId, id) : undefined;
+    if (!message) throw new HttpError(404, 'Message not found');
+    if (message.userId !== userId) throw new HttpError(403, 'You can only change your own messages');
+    const changed = await change(message);
+    if (!changed) return publicMessage(message);
+    if (await store.replaceMessage(changed)) return publicMessage(changed);
+  }
+  throw new HttpError(409, 'The message changed, try again');
+}
+
+export function editMessage(store: ChatStore, userId: string, roomId: string, id: string, input: { text: string }, now = Date.now()) {
+  return changeOwn(store, userId, roomId, id, async (m) => {
+    if (m.deletedAt) throw new HttpError(409, 'That message was deleted');
+    const next = input.text.trimEnd();
+    if (next === m.text) return undefined;
+    return { ...m, text: next, mentions: await resolveMentions(store, roomId, userId, next), editedAt: new Date(now).toISOString() };
+  });
+}
+
+/** Soft delete: the row stays so history and cursors are unaffected, but its content goes. */
+export function deleteMessage(store: ChatStore, userId: string, roomId: string, id: string, now = Date.now()) {
+  return changeOwn(store, userId, roomId, id, async (m) =>
+    m.deletedAt ? undefined : { ...m, text: '', mentions: [], deletedAt: new Date(now).toISOString() },
+  );
 }

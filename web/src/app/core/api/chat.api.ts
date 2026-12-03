@@ -4,6 +4,8 @@ import { environment } from '../../../environments/environment';
 
 export interface Community { id: string; name: string; ownerId: string }
 export interface Room { id: string; communityId: string; slug: string; name: string; topic: string; memberCount: number }
+export interface ReadState { roomId: string; unreadCount: number; mentionCount: number; lastReadMessageId?: string }
+export type MyRoom = Room & Omit<ReadState, 'roomId'>;
 export interface Member { id: string; username: string; displayName: string; role: 'owner' | 'member' }
 export interface Me { id: string; username: string; displayName: string }
 export interface Message {
@@ -14,6 +16,9 @@ export interface Message {
   text: string;
   createdAt: string;
   clientId?: string;
+  mentions?: string[];
+  editedAt?: string;
+  deletedAt?: string;
 }
 export interface MessagePage { messages: Message[]; hasMore: boolean }
 
@@ -45,5 +50,14 @@ export class ChatApi {
   }
   send(roomId: string, body: { id: string; text: string }) {
     return this.http.post<Message>(api(`/rooms/${roomId}/messages`), body);
+  }
+  edit(roomId: string, id: string, text: string) {
+    return this.http.patch<Message>(api(`/rooms/${roomId}/messages/${id}`), { text });
+  }
+  remove(roomId: string, id: string) {
+    return this.http.delete<Message>(api(`/rooms/${roomId}/messages/${id}`));
+  }
+  markRead(roomId: string, messageId: string) {
+    return this.http.post<ReadState>(api(`/rooms/${roomId}/read`), { messageId });
   }
 }

@@ -1,8 +1,9 @@
 import { cosmosChatStore as store } from '../lib/chat-cosmos';
 import { readBody } from '../lib/http';
 import * as messages from '../lib/messages';
-import { messageCreated, signalrOutput } from '../lib/realtime';
+import { messageCreated, messageDeleted, messageUpdated, signalrOutput, unreadUpdated } from '../lib/realtime';
 import { ok, route } from '../lib/route';
+import * as unread from '../lib/unread';
 import { cosmosUserStore, upsertUser } from '../lib/users';
 
 route('messageHistory', 'GET', 'rooms/{roomId}/messages', async (req, p) =>
@@ -26,6 +27,44 @@ route(
     const message = await messages.sendMessage(store, p.userId, author, req.params.roomId, input);
     ctx.extraOutputs.set(signalrOutput, [messageCreated(message)]);
     return ok(message, 201);
+  },
+  { extraOutputs: [signalrOutput] },
+);
+
+route(
+  'editMessage',
+  'PATCH',
+  'rooms/{roomId}/messages/{id}',
+  async (req, p, ctx) => {
+    const input = await readBody(req, messages.editedMessage);
+    const message = await messages.editMessage(store, p.userId, req.params.roomId, req.params.id, input);
+    ctx.extraOutputs.set(signalrOutput, [messageUpdated(message)]);
+    return ok(message);
+  },
+  { extraOutputs: [signalrOutput] },
+);
+
+route(
+  'deleteMessage',
+  'DELETE',
+  'rooms/{roomId}/messages/{id}',
+  async (req, p, ctx) => {
+    const message = await messages.deleteMessage(store, p.userId, req.params.roomId, req.params.id);
+    ctx.extraOutputs.set(signalrOutput, [messageDeleted(message)]);
+    return ok(message);
+  },
+  { extraOutputs: [signalrOutput] },
+);
+
+route(
+  'markRead',
+  'POST',
+  'rooms/{roomId}/read',
+  async (req, p, ctx) => {
+    const { messageId } = await readBody(req, unread.readRequest);
+    const state = await unread.markRead(store, p.userId, req.params.roomId, messageId);
+    ctx.extraOutputs.set(signalrOutput, [unreadUpdated(p.userId, state)]);
+    return ok(state);
   },
   { extraOutputs: [signalrOutput] },
 );

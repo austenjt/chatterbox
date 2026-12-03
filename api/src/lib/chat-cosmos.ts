@@ -16,6 +16,20 @@ async function query<T>(container: string, spec: SqlQuerySpec, partitionKey?: st
   return resources;
 }
 
+/** Replaces an item only if nobody else wrote it since it was read. */
+async function replace(container: string, item: { id: string; _etag?: string }, partitionKey: string): Promise<boolean> {
+  try {
+    await c(container)
+      .item(item.id, partitionKey)
+      .replace(item, { accessCondition: { type: 'IfMatch', condition: item._etag! } });
+    return true;
+  } catch (err) {
+    const code = (err as { code?: number }).code;
+    if (code === 412 || code === 404) return false;
+    throw err;
+  }
+}
+
 async function create<T extends object>(container: string, item: T): Promise<boolean> {
   try {
     await c(container).items.create(item);
@@ -69,11 +83,31 @@ export const cosmosChatStore: ChatStore = {
     return query<Message>(
       'messages',
       {
-        query: `SELECT TOP @limit c.id, c.roomId, c.userId, c.author, c.text, c.createdAt, c.clientId FROM c ${where} ORDER BY c.id ${after ? 'ASC' : 'DESC'}`,
+        query: `SELECT TOP @limit c.id, c.roomId, c.userId, c.author, c.text, c.createdAt, c.clientId, c.mentions, c.editedAt, c.deletedAt FROM c ${where} ORDER BY c.id ${after ? 'ASC' : 'DESC'}`,
         parameters: [{ name: '@limit', value: limit }, ...(cursor ? [{ name: '@cursor', value: cursor }] : [])],
       },
       roomId,
     );
+  },
+  replaceMessage: (m) => replace('messages', m, m.roomId),
+  replaceMembership: (m) => replace('memberships', m, m.userId),
+  async countMessages(roomId, userId, after) {
+    const count = async (extra: string) =>
+      (
+        await query<string>(
+          'messages',
+          {
+            query: `SELECT TOP 100 VALUE c.id FROM c WHERE c.id > @after AND c.userId != @userId AND NOT IS_DEFINED(c.deletedAt) ${extra}`,
+            parameters: [
+              { name: '@after', value: after },
+              { name: '@userId', value: userId },
+            ],
+          },
+          roomId,
+        )
+      ).length;
+    const unread = await count('');
+    return { unread, mentions: unread ? await count('AND ARRAY_CONTAINS(c.mentions, @userId)') : 0 };
   },
   async getUsers(ids) {
     if (!ids.length) return [];

@@ -10,7 +10,7 @@ cd api && npm ci && cp local.settings.sample.json local.settings.json && npm sta
 cd web && npm ci && npx ng serve     # http://localhost:4200 (proxies /api to :7071)
 ```
 
-Real-time chat uses the Azure SignalR instance `cb-dev-signalr-d5proe`, also with your `az login`: your user needs the **SignalR Service Owner** role on that resource. Copy the `AzureSignalRConnectionString__serviceUri` and `AZURE_TENANT_ID` settings from `local.settings.sample.json` into an older `local.settings.json`.
+Real-time chat uses the Azure SignalR instance `cb-dev-signalr-d5proe`, also with your `az login`: your user needs the **SignalR Service Owner** role on that resource. Copy the `AzureSignalRConnectionString__serviceUri` and `AZURE_TENANT_ID` settings from `local.settings.sample.json` into an older `local.settings.json`, along with `COSMOS__accountEndpoint` and `CHANGEFEED_PREFIX` (the unread-count trigger needs them; each environment uses its own prefix), then restart `npm start`.
 
 Local development uses the serverless Cosmos DB account `chatterboxim-cosmos` in `chatterbox-rg` (no Cosmos emulator). `npm start` in `api/` also runs Azurite, the local storage emulator that Functions needs, keeping its data in `api/.azurite/`.
 

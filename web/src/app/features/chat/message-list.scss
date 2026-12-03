@@ -1,9 +1,16 @@
 :host { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; }
 .scroller { flex: 1; overflow: auto; padding: .5rem 0; overflow-anchor: none; }
-article { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: .75rem; padding: .1rem 1rem; }
+article { position: relative; display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: .75rem; padding: .1rem 1rem; }
 article.head { padding-top: .5rem; }
 article:hover { background: #f7f9fa; }
 article.pending { opacity: .55; }
+.mentioned, article.mentioned:hover { background: #fdf1e7; box-shadow: inset 3px 0 #d9661f; }
+.actions { position: absolute; top: .1rem; right: 1rem; display: flex; gap: .5rem; font-size: .75rem; padding: 0 .4rem; background: #fff; border: 1px solid var(--cb-border); border-radius: 3px; opacity: 0; }
+article:hover .actions, .actions:focus-within { opacity: 1; }
+@media (hover: none) { .actions { opacity: 1; } }
+textarea { width: 100%; font: inherit; padding: .4rem .6rem; border: 1px solid #c8d1d4; border-radius: 3px; }
+.tools, .gone, .edited { margin: .1rem 0; font-size: .75rem; color: var(--cb-muted); }
+.gone { font-size: .9rem; font-style: italic; }
 .avatar { display: grid; place-content: center; width: 32px; height: 32px; border-radius: 4px; background: var(--cb-accent); color: #fff; }
 header { display: flex; align-items: baseline; gap: .5rem; }
 time { color: var(--cb-muted); font-size: .75rem; }

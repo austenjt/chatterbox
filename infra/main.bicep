@@ -134,6 +134,10 @@ resource func 'Microsoft.Web/sites@2024-04-01' = {
         { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', value: appInsights.properties.ConnectionString }
         { name: 'COSMOS_ENDPOINT', value: cosmos.properties.documentEndpoint }
         { name: 'COSMOS_DATABASE', value: 'chatterbox' }
+        { name: 'COSMOS__accountEndpoint', value: cosmos.properties.documentEndpoint }
+        { name: 'COSMOS__credential', value: 'managedidentity' }
+        { name: 'COSMOS__clientId', value: identity.properties.clientId }
+        { name: 'CHANGEFEED_PREFIX', value: environmentName }
         { name: 'AZURE_CLIENT_ID', value: identity.properties.clientId }
         { name: 'AzureSignalRConnectionString', value: 'Endpoint=https://${signalr.properties.hostName};AuthType=azure.msi;ClientId=${identity.properties.clientId};Version=1.0;' }
       ]

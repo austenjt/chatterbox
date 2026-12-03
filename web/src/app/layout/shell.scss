@@ -7,6 +7,11 @@ h2 { font-size: .75rem; text-transform: uppercase; color: var(--cb-sidebar-muted
 ul { list-style: none; margin: 0; padding: 0; flex: 1; overflow: auto; }
 .item { display: block; width: 100%; padding: .35rem 1rem; color: inherit; text-decoration: none; background: none; border: 0; font: inherit; text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .item:hover, .item.active { background: var(--cb-sidebar-hover); }
+.room { display: flex; align-items: center; gap: .5rem; }
+.room .label { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.room.unread { color: #fff; font-weight: 600; }
+.badge { font-size: .7rem; line-height: 1.4; padding: 0 .4rem; border-radius: 999px; background: #6b7f87; color: #fff; }
+.badge.mention { background: #d9661f; }
 .hint { padding: .35rem 1rem; color: var(--cb-sidebar-muted); }
 .user { display: flex; justify-content: space-between; gap: .5rem; padding: .5rem 1rem 0; border-top: 1px solid #3d525b; }
 .user button { background: none; border: 0; color: var(--cb-sidebar-muted); cursor: pointer; font: inherit; }

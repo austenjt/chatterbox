@@ -27,7 +27,12 @@
         <button type="button" class="btn" [disabled]="busy()" (click)="join()">Join room</button>
       } @else {
         @for (id of [details.value().id]; track id) {
-          <app-composer [disabled]="!joined() || !store.me.hasValue()" (send)="send($event)" />
+          <app-composer
+            [disabled]="!joined() || !store.me.hasValue()"
+            [members]="others()"
+            (mentioning)="members.reload()"
+            (send)="send($event)"
+          />
         }
       }
     </footer>

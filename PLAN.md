@@ -42,10 +42,9 @@ Its stated major features (Markdown with highlighting, burst grouping, creating 
 ## 1. Goals and non-goals
 
 ### Goals (MVP)
-1. In messages: emoji, `@mentions`, and basic link previews.
-2. Unread counts and mention badges.
-3. Classic look and feel: dark-teal left sidebar, white message pane, compact message rows, right-hand panel.
-4. Near-zero cost when idle (serverless everywhere).
+1. In messages: emoji and basic link previews.
+2. Classic look and feel: dark-teal left sidebar, white message pane, compact message rows, right-hand panel.
+3. Near-zero cost when idle (serverless everywhere).
 
 ### Non-goals (post-MVP)
 Private rooms and DMs, threads, file uploads, Matrix federation, mobile apps, voice/video, moderation tooling beyond basics, full-text search across all history.
@@ -69,7 +68,7 @@ Private rooms and DMs, threads, file uploads, Matrix federation, mobile apps, vo
 
 - **Send path:** `POST /api/rooms/{roomId}/messages` validates, writes to Cosmos, and emits to SignalR through the **SignalR output binding** in the same invocation. This keeps latency low and avoids waiting on the change feed for the hot path.
 - **Change feed trigger** (Cosmos DB trigger with a `leases` container) handles derived data only: unread counters, mention records, activity timestamps, and later search indexing. It is idempotent and safe to replay.
-- **SignalR groups** map 1:1 to rooms (`room:{roomId}`) plus a per-user group (`user:{userId}`) for unread/mention badge updates. Join/leave manage group membership via the SignalR output binding.
+- **SignalR groups** map 1:1 to rooms (`room:{roomId}`) and per-user updates (unread and mention badges) are addressed by SignalR user id. Join/leave manage group membership via the SignalR output binding.
 - **Auth:** Angular signs users in against Entra External ID with `@azure/msal-browser` (redirect flow, PKCE) and sends a bearer token to the Function App. Every protected handler validates signature, issuer, audience and the `access_as_user` scope. The user record is keyed by the token's `oid` claim and created on first `GET /api/me`.
 - **No in-memory state** in Functions. All state is in Cosmos; fan-out is SignalR's job.
 - **Managed identity** for Cosmos (RBAC data-plane roles), Storage and SignalR. No account keys in app settings.
@@ -103,17 +102,11 @@ Database: `chatterbox`
 
 Only endpoints still to be built are listed. All routes are prefixed `/api`. Validation uses `zod`. Errors follow RFC 7807 (`application/problem+json`).
 
-| Method | Route | Purpose |
-|---|---|---|
-| PATCH | `/rooms/{roomId}/messages/{id}` | Edit own message. |
-| DELETE | `/rooms/{roomId}/messages/{id}` | Soft-delete own message (or as mod). |
-| POST | `/rooms/{roomId}/read` | Mark read up to a message id (resets unread counter). |
+No MVP endpoints remain. Link previews (Phase 5) and moderation and reporting (Phase 6) will add their own. Routes are prefixed `/api`, validation uses `zod`, and errors follow RFC 7807 (`application/problem+json`).
 
-**SignalR events still to add (server to client):** `message.updated`, `message.deleted`, `room.updated`, `unread.updated`, `presence.changed` (post-MVP).
+**SignalR events still to add (server to client):** `room.updated`, `presence.changed` (post-MVP).
 
-**Non-HTTP functions**
-- `onMessagesChanged`: Cosmos change feed trigger on `messages`; increments unread counts for other members and records mentions.
-- (Later) timer trigger for housekeeping.
+**Functions still to add:** (later) a timer trigger for housekeeping.
 
 **Cross-cutting:** per-user rate limiting, a message size limit (4 KB), output sanitisation (DOMPurify on the client), and structured logging to Application Insights with an operation id per request.
 
@@ -124,13 +117,13 @@ Only endpoints still to be built are listed. All routes are prefixed `/api`. Val
 ### Angular approach
 - Signals for state; plain services plus signals for streaming.
 - **Virtual scrolling** via `@angular/cdk/scrolling` for long histories.
-- Emoji shortcodes via a lightweight map or `emoji-mart`. `@mention` autocomplete in the composer.
+- Emoji shortcodes via a lightweight map or `emoji-mart`.
 - Route still to add: `/:community`.
 - Accessibility: keyboard navigation between panes, focus management on room switch, good contrast on the dark sidebar.
 - Styling: SCSS with design tokens as CSS custom properties. No heavy UI framework; Angular CDK for overlays, a11y, and virtual scroll.
 
 ### Visual targets (classic look)
-- Left sidebar: dark teal/charcoal, community and room list with unread badges (grey for unread, orange for mentions), filter box at top, "Add room" at the bottom.
+- Left sidebar: dark teal/charcoal, community and room list, filter box at top, "Add room" at the bottom.
 - Center: compare header, message rows and composer with the reference.
 - Right panel: room topic, member avatars, links, "Leave room".
 - Capture reference screenshots into `docs/design/`, then record exact colors, spacing, and fonts as tokens.
@@ -146,14 +139,10 @@ Each phase ends in something demoable and deployable.
 - Automatic deployment from GitHub (CI only builds and tests today).
 - Phase 2 exit check: a second account joins a room and sees it in the sidebar.
 - Phase 3 exit check with two different accounts in two browsers, including a real network drop (so far tested with two tabs of one account and a stopped connection).
+- Phase 4 exit check with two real accounts on the live site: badges appear, then clear when the room is read.
+- Edits and deletions made while disconnected are re-read only for the latest 50 loaded messages; older ones update on reload.
 - Message list virtualisation (`@angular/cdk/scrolling`), deferred from Phase 3: variable-height Markdown rows need care, and history is loaded 50 at a time.
 - Reference screenshots in `docs/design/` (needed for Phase 5).
-
-### Phase 4: Unread, mentions, edit/delete (about 3–4 days)
-- Change feed function for unread and mention counters; `POST /read`; `unread.updated` to the per-user SignalR group.
-- `@mention` parsing (server-authoritative) and autocomplete; sidebar badges; browser tab title count.
-- Edit and delete (own messages) with `message.updated` and `message.deleted` events.
-- **Exit:** badges update live and clear when a room is read.
 
 ### Phase 5: Polish to match the classic look (about 3–5 days)
 - Pixel-level pass on tokens, typography, spacing, and the right-hand panel; empty states; skeleton loaders.
@@ -225,9 +214,9 @@ SignalR is the main fixed production cost. Alternative: Azure Web PubSub (simila
 | Hot rooms exceeding the 20 GB logical-partition limit | Synthetic partition key `roomId_YYYYMM`, or archive old messages. Not an MVP concern. |
 | SignalR free-tier limits in development | Use the Free SKU for dev only; document workarounds. |
 | Functions cold starts hurt send latency | Flex Consumption with always-ready instances = 1 in prod for messaging functions. |
-| Change feed lag delays unread counts | Acceptable (typically sub-second); the send path doesn't depend on it. |
+| Change feed lag delays unread counts | Acceptable (a few seconds; the feed is polled every 2 s, and a scaled-to-zero app may take longer); the send path doesn't depend on it. |
 | Reproducing the classic look | Collect reference screenshots up front and encode tokens early. |
-| Unread counters drifting (non-atomic updates) | Use Cosmos patch `incr` and periodic reconciliation from `lastReadMessageId`. |
+| Unread counting cost grows with room size (recounted per member on each change) | Fine for a small group; counts stop at 100. Revisit with incremental counters for large rooms. |
 
 ---
 

@@ -15,7 +15,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve));
 function setup(initial?: Message[]) {
   const first = message('first');
   const chat = { history: vi.fn(() => of({ messages: initial ?? [first], hasMore: false })), send: vi.fn() };
-  const realtime = { messageCreated$: new Subject<Message>(), resync$: new Subject<void>() };
+  const realtime = { messageCreated$: new Subject<Message>(), messageChanged$: new Subject<Message>(), resync$: new Subject<void>() };
   TestBed.configureTestingModule({
     providers: [ChatStore, { provide: ChatApi, useValue: chat }, { provide: SignalRService, useValue: realtime }],
   });
@@ -84,5 +84,16 @@ describe('ChatStore opened on an empty room', () => {
     const calls = chat.history.mock.calls as unknown as [string, { after?: string }][];
     expect(calls[1][1].after).toBeDefined();
     expect(store.messages()).toHaveLength(3);
+  });
+});
+
+describe('ChatStore edits', () => {
+  it('applies changes to loaded messages only, and never lets an older copy win', async () => {
+    const { store, realtime, first } = setup();
+    await settle();
+    realtime.messageChanged$.next({ ...first, text: 'edited', editedAt: '2026-01-02' });
+    realtime.messageChanged$.next(message('never loaded'));
+    realtime.messageCreated$.next(first);
+    expect(store.messages().map((m) => m.text)).toEqual(['edited']);
   });
 });

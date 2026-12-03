@@ -8,11 +8,12 @@ import { SignalRService } from '../../core/realtime/signalr.service';
 import { ChatStore } from '../chat/chat.store';
 import { Composer } from '../chat/composer';
 import { MessageList } from '../chat/message-list';
+import { ReadMarker } from '../chat/read-marker';
 
 @Component({
   selector: 'app-room-page',
   imports: [MessageList, Composer],
-  providers: [ChatStore],
+  providers: [ChatStore, ReadMarker],
   templateUrl: './room-page.html',
   styleUrl: './room-page.scss',
 })
@@ -30,12 +31,17 @@ export class RoomPage {
   private readonly roomId = computed(() => `${this.community()}~${this.room()}`);
   protected readonly details = httpResource<Room>(() => api(`/rooms/${encodeURIComponent(this.roomId())}`));
   protected readonly members = httpResource<Member[]>(() => api(`/rooms/${encodeURIComponent(this.roomId())}/members`));
+  protected readonly others = computed(() => {
+    const me = this.store.me.hasValue() ? this.store.me.value().id : '';
+    return this.members.hasValue() ? this.members.value().filter((m) => m.id !== me) : [];
+  });
   protected readonly joined = computed(() => this.store.isMember(this.roomId()));
   protected readonly panelOpen = signal(window.innerWidth > 900);
   protected readonly busy = signal(false);
   protected readonly error = linkedSignal<string, string | null>({ source: this.roomId, computation: () => null });
 
   constructor() {
+    inject(ReadMarker);
     effect(() => {
       const roomId = this.joined() ? this.roomId() : null;
       untracked(() => this.messages.open(roomId));

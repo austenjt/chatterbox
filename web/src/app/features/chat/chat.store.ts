@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { firstValueFrom } from 'rxjs';
+import { Observable, firstValueFrom } from 'rxjs';
 import { decodeTime, encodeTime, ulid } from 'ulid';
 import { ChatApi, Me, Message, errorText } from '../../core/api/chat.api';
 import { SignalRService } from '../../core/realtime/signalr.service';
@@ -12,6 +12,10 @@ const OVERLAP_MS = 10_000;
 const MAX_GAP_PAGES = 5;
 /** Sorts before every message: the cursor for a room that was empty when read. */
 const START = '0'.repeat(26);
+/** Gap-fill also re-reads this many loaded messages, to pick up edits and deletions missed meanwhile. */
+const REFRESH_COUNT = 50;
+/** Orders two copies of a message: the later edit or deletion wins. */
+const version = (m: Message) => m.deletedAt ?? m.editedAt ?? '';
 
 /** Messages of the open room: history, live events and optimistic sends. */
 @Injectable()
@@ -28,6 +32,11 @@ export class ChatStore {
   readonly loading = signal(false);
   readonly hasOlder = signal(false);
   readonly error = signal<string | null>(null);
+  /** True while the reader is at the newest message; the message list keeps it current. */
+  readonly following = signal(true);
+
+  /** Newest stored message that is loaded. */
+  readonly newest = computed(() => this.messages().filter((m) => !m.status).at(-1));
 
   private roomId: string | null = null;
   /** Bumped on every room change, so late responses for the previous room are dropped. */
@@ -43,6 +52,10 @@ export class ChatStore {
     realtime.messageCreated$.pipe(takeUntilDestroyed()).subscribe((m) => {
       if (m.roomId === this.roomId) this.merge([m]);
     });
+    realtime.messageChanged$.pipe(takeUntilDestroyed()).subscribe((m) => {
+      // A change to a message that is not loaded is ignored: adding it would leave a hole.
+      if (m.roomId === this.roomId && this.byId().has(m.id)) this.merge([m]);
+    });
     realtime.resync$.pipe(takeUntilDestroyed()).subscribe(() => void this.sync());
   }
 
@@ -56,6 +69,7 @@ export class ChatStore {
     this.loading.set(false);
     this.hasOlder.set(false);
     this.error.set(null);
+    this.following.set(true);
     if (roomId) void this.loadLatest();
   }
 
@@ -88,7 +102,9 @@ export class ChatStore {
     const generation = this.generation;
     this.syncing = true;
     try {
-      let after = encodeTime(Math.max(0, decodeTime(this.syncedId) - OVERLAP_MS), 10) + '0'.repeat(16);
+      const recent = this.messages().filter((m) => !m.status).at(-REFRESH_COUNT)?.id;
+      const from = recent && recent < this.syncedId ? recent : this.syncedId;
+      let after = encodeTime(Math.max(0, decodeTime(from) - OVERLAP_MS), 10) + '0'.repeat(16);
       for (let pages = 0; ; pages++) {
         const page = await firstValueFrom(this.chat.history(this.roomId, { after }));
         if (generation !== this.generation) return;
@@ -138,6 +154,26 @@ export class ChatStore {
     return this.deliver(again);
   }
 
+  /** Resolves to an error text, or null on success. */
+  edit(message: ChatMessage, text: string) {
+    return this.change(this.chat.edit(message.roomId, message.id, text));
+  }
+
+  remove(message: ChatMessage) {
+    return this.change(this.chat.remove(message.roomId, message.id));
+  }
+
+  private async change(request: Observable<Message>): Promise<string | null> {
+    const generation = this.generation;
+    try {
+      const saved = await firstValueFrom(request);
+      if (generation === this.generation) this.merge([saved]);
+      return null;
+    } catch (err) {
+      return errorText(err);
+    }
+  }
+
   private async deliver(message: ChatMessage) {
     const generation = this.generation;
     try {
@@ -175,7 +211,9 @@ export class ChatStore {
       const next = new Map(map);
       for (const m of messages) {
         if (m.clientId) next.delete(m.clientId);
-        next.set(m.id, m);
+        const held = next.get(m.id);
+        // A slow history response must not undo a newer edit.
+        if (!held || held.status || version(m) >= version(held)) next.set(m.id, m);
       }
       return next;
     });

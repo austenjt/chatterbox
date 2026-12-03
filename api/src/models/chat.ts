@@ -22,6 +22,18 @@ export interface Membership {
   userId: string;
   role: 'owner' | 'member';
   joinedAt: string;
+  lastReadMessageId?: string;
+  unreadCount?: number;
+  mentionCount?: number;
+  _etag?: string;
+}
+
+/** One user's unread state in one room. Counts stop at 100. */
+export interface ReadState {
+  roomId: string;
+  unreadCount: number;
+  mentionCount: number;
+  lastReadMessageId?: string;
 }
 
 export interface Message {
@@ -31,6 +43,10 @@ export interface Message {
   author: { username: string; displayName: string };
   text: string;
   createdAt: string;
+  mentions?: string[]; // user ids, decided by the server
+  editedAt?: string;
+  deletedAt?: string; // text and mentions are emptied
+  _etag?: string;
   /** The sender's proposed id, kept only when the server had to assign another one. */
   clientId?: string;
 }

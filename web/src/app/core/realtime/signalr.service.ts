@@ -1,7 +1,7 @@
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import { HubConnection, HubConnectionBuilder, LogLevel } from '@microsoft/signalr';
 import { Subject } from 'rxjs';
-import { Message, api } from '../api/chat.api';
+import { Message, ReadState, api } from '../api/chat.api';
 import { AuthService } from '../auth/auth.service';
 
 const retryDelay = (attempt: number) => Math.min(1000 * 2 ** attempt, 30_000);
@@ -16,6 +16,9 @@ export class SignalRService {
 
   readonly state = signal<'connecting' | 'online' | 'offline'>('connecting');
   readonly messageCreated$ = new Subject<Message>();
+  /** Edits and deletions of existing messages. */
+  readonly messageChanged$ = new Subject<Message>();
+  readonly unread$ = new Subject<ReadState>();
   /** Emits whenever messages may have been missed and should be fetched. */
   readonly resync$ = new Subject<void>();
 
@@ -42,6 +45,10 @@ export class SignalRService {
       .configureLogging(LogLevel.Warning)
       .build();
     connection.on('message.created', (message: Message) => this.messageCreated$.next(message));
+    for (const event of ['message.updated', 'message.deleted']) {
+      connection.on(event, (message: Message) => this.messageChanged$.next(message));
+    }
+    connection.on('unread.updated', (state: ReadState) => this.unread$.next(state));
     connection.onreconnecting(() => this.state.set('offline'));
     connection.onreconnected(() => this.connected());
     connection.onclose(() => this.connect(0));

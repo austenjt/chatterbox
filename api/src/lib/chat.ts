@@ -1,3 +1,4 @@
+import { encodeTime } from 'ulid';
 import { z } from 'zod';
 import { Community, Member, Membership, Message, Room } from '../models/chat';
 import { User } from '../models/user';
@@ -22,7 +23,16 @@ export interface ChatStore {
   createMessage(m: Message): Promise<boolean>;
   /** With `after`: ids above it, ascending. Otherwise newest first, below `before` when given. */
   listMessages(roomId: string, q: { before?: string; after?: string; limit: number }): Promise<Message[]>;
+  /** Resolves false when the message changed since it was read. */
+  replaceMessage(m: Message): Promise<boolean>;
+  /** Messages by others above `after`, and how many of those mention the user; each capped at 100. */
+  countMessages(roomId: string, userId: string, after: string): Promise<{ unread: number; mentions: number }>;
+  /** Resolves false when the membership changed or vanished since it was read. */
+  replaceMembership(m: Membership): Promise<boolean>;
 }
+
+/** The cursor just below every message sent from this moment on. */
+export const cursorAt = (ms: number) => encodeTime(ms, 10) + '0'.repeat(16);
 
 const RESERVED = ['home', 'explore', 'auth-callback', 'api', 'assets'];
 const slug = z
@@ -50,7 +60,15 @@ export async function findRoom(store: ChatStore, roomId: string): Promise<Room> 
 
 export async function joinRoom(store: ChatStore, userId: string, roomId: string, role: Membership['role'] = 'member') {
   const room = await findRoom(store, roomId);
-  const added = await store.createMembership({ id: roomId, roomId, userId, role, joinedAt: new Date().toISOString() });
+  const now = Date.now();
+  const added = await store.createMembership({
+    id: roomId,
+    roomId,
+    userId,
+    role,
+    joinedAt: new Date(now).toISOString(),
+    lastReadMessageId: cursorAt(now),
+  });
   if (added) await store.addMemberCount(room, 1);
 }
 
@@ -78,10 +96,22 @@ export async function createRoom(store: ChatStore, userId: string, input: z.outp
   return { ...room, memberCount: 1 };
 }
 
-export async function myRooms(store: ChatStore, userId: string): Promise<Room[]> {
+export async function requireMember(store: ChatStore, userId: string, roomId: string): Promise<Membership> {
+  await findRoom(store, roomId);
+  const membership = await store.getMembership(userId, roomId);
+  if (!membership) throw new HttpError(403, 'Join the room first');
+  return membership;
+}
+
+export async function myRooms(store: ChatStore, userId: string) {
   const memberships = await store.listMemberships(userId);
-  const rooms = await Promise.all(memberships.map((m) => store.getRoom(m.roomId.split('~')[0], m.roomId)));
-  return rooms.filter((r): r is Room => !!r).sort((a, b) => a.id.localeCompare(b.id));
+  const rooms = await Promise.all(
+    memberships.map(async (m) => {
+      const room = await store.getRoom(m.roomId.split('~')[0], m.roomId);
+      return room && { ...room, unreadCount: m.unreadCount ?? 0, mentionCount: m.mentionCount ?? 0, lastReadMessageId: m.lastReadMessageId };
+    }),
+  );
+  return rooms.filter((r) => !!r).sort((a, b) => a.id.localeCompare(b.id));
 }
 
 export async function roomMembers(store: ChatStore, roomId: string): Promise<Member[]> {
