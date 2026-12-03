@@ -1,0 +1,41 @@
+<div class="hero">
+  <header>
+    <span class="brand"><app-logo [size]="36" />ChatterBox</span>
+    <nav aria-label="On this page">
+      <button type="button" (click)="show('features')">Features</button>
+      <button type="button" (click)="show('how')">How it works</button>
+    </nav>
+    <button type="button" class="signin" (click)="auth.signIn()">Sign in</button>
+  </header>
+
+  <main>
+    <div>
+      <h1>Make room for good conversation</h1>
+      <p class="lead">ChatterBox is chat for communities and groups of friends. Start a community, open a room for each topic, and send the link to the people you want there.</p>
+      <div class="actions">
+        <button type="button" class="primary" (click)="auth.signIn()">Sign in or sign up</button>
+        <button type="button" class="ghost" (click)="show('features')">See what it does</button>
+      </div>
+      @if (auth.error()) {
+        <p class="alert" role="alert">{{ auth.error() }}</p>
+      }
+    </div>
+    <app-landing-preview />
+  </main>
+
+  <ul class="highlights">
+    <li>
+      <h2>Rooms for every topic</h2>
+      <p>Group your rooms into a community, so each conversation has its own place.</p>
+    </li>
+    <li>
+      <h2>Simple to start</h2>
+      <p>Sign up with an email address and a password, then start chatting in your browser.</p>
+    </li>
+    <li>
+      <h2>Made for sharing</h2>
+      <p>Format messages with Markdown, paste code with highlighting, and add emoji.</p>
+    </li>
+  </ul>
+</div>
+<app-landing-details />

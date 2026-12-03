@@ -1,23 +1,20 @@
 import { Component, inject } from '@angular/core';
 import { AuthService } from '../../core/auth/auth.service';
 import { Logo } from '../../shared/logo';
+import { LandingDetails } from './landing-details';
+import { LandingPreview } from './landing-preview';
 
+/** The page a signed-out visitor sees. It keeps its own colours, whichever scheme is chosen in the app. */
 @Component({
   selector: 'app-landing',
-  imports: [Logo],
-  template: `
-    <main>
-      <app-logo [size]="112" />
-      <h1>ChatterBox</h1>
-      <p>Chat rooms for developers and communities.</p>
-      <button type="button" (click)="auth.signIn()">Sign in or sign up</button>
-      @if (auth.error()) {
-        <p role="alert">{{ auth.error() }}</p>
-      }
-    </main>
-  `,
-  styleUrl: '../page.scss',
+  imports: [Logo, LandingDetails, LandingPreview],
+  templateUrl: './landing.html',
+  styleUrl: './landing.scss',
 })
 export class Landing {
   protected readonly auth = inject(AuthService);
+
+  protected show(id: string) {
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+  }
 }

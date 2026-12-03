@@ -109,7 +109,7 @@ No MVP endpoints remain. Routes are prefixed `/api`, validation uses `zod`, and 
 Phases 0 to 6 are built. What is left:
 
 ### Checks that need people
-- Your review of the look: all five colour schemes, wide and phone-sized screens.
+- Your review of the look: the landing page, all five colour schemes, wide and phone-sized screens.
 - On a real phone: Return starts a new line and the Send button sends.
 - Signed out, open a room link, sign in or sign up, and land in that room.
 - With two real accounts on the live site: a room that is not public is missing from the other person's Explore until they join from its link; a full or closed room shows them why they cannot join; the owner leaves a room and the other person is sent home with a notice; the owner changes a topic and the other person sees it without reloading; a second person joins a room and sees it in the sidebar; real-time chat across two browsers including a network drop; unread badges appear and clear; moderator appointment, removal, unblocking and reports.

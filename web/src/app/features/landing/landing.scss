@@ -1,0 +1,35 @@
+:host { display: block; background: #fff; color: #2b2740; }
+button { font: inherit; cursor: pointer; border-radius: 6px; color: inherit; }
+.hero {
+  position: relative; display: flex; flex-direction: column; min-height: 100vh; color: #fff;
+  background:
+    radial-gradient(1px 1px at 20px 30px, #fff9, transparent) 0 0 / 190px 170px,
+    radial-gradient(1.5px 1.5px at 90px 110px, #fff7, transparent) 0 0 / 260px 230px,
+    radial-gradient(ellipse at 85% 95%, #ffd66bb0, transparent 55%),
+    linear-gradient(165deg, #17163f 0%, #45246f 38%, #8d347c 66%, #c4507c 82%, #e9895a 100%);
+}
+.hero :focus-visible { outline-color: #fff; }
+header, main, .highlights { width: min(72rem, 100%); margin: 0 auto; padding-inline: 1.5rem; }
+header { display: flex; align-items: center; gap: 2rem; padding-block: 1.25rem; }
+.brand { display: flex; align-items: center; gap: .6rem; font-size: 1.5rem; font-weight: 600; }
+nav { display: flex; gap: 1.25rem; }
+nav button { background: none; border: 0; padding: .25rem 0; text-transform: uppercase; letter-spacing: .08em; font-size: .8rem; opacity: .85; }
+nav button:hover { opacity: 1; text-decoration: underline; }
+.signin { margin-left: auto; padding: .5rem 1.25rem; background: #17163f80; border: 1px solid #ffffff40; font-weight: 600; }
+main { flex: 1; display: grid; grid-template-columns: 1.1fr 1fr; align-items: center; gap: 3rem; padding-block: 2.5rem; }
+h1 { margin: 0; font-size: clamp(2.4rem, 5vw, 3.9rem); line-height: 1.08; font-weight: 600; text-shadow: 0 2px 18px #0005; }
+.lead { max-width: 32rem; font-size: 1.2rem; margin: 1.25rem 0 2rem; }
+.actions { display: flex; flex-wrap: wrap; gap: 1rem; }
+.actions button { padding: .85rem 1.75rem; font-weight: 600; }
+.primary { background: #4fd1b8; border: 2px solid #4fd1b8; }
+.actions .primary { color: #10233a; box-shadow: 0 8px 24px #0004; }
+.ghost { background: transparent; border: 2px solid #ffffffa0; }
+.alert { display: inline-block; padding: .5rem .8rem; border-radius: 6px; background: #fff; color: #9b1c31; }
+.highlights { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2rem; list-style: none; margin-block: 0; padding-block: 2rem 3rem; text-shadow: 0 1px 8px #0008; }
+.highlights h2 { margin: 0 0 .35rem; font-size: 1.35rem; font-weight: 600; }
+.highlights p { margin: 0; }
+@media (max-width: 860px) {
+  main { grid-template-columns: minmax(0, 1fr); }
+  .highlights { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+  nav { display: none; }
+}
