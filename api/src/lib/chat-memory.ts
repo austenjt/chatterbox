@@ -36,6 +36,7 @@ export function memoryChatStore(users: User[] = []): ChatStore {
     getRoom: async (_c, id) => rooms.get(id),
     searchRooms: async (q) => [...rooms.values()].filter((r) => r.name.includes(q)),
     createRoom: async (r) => add(rooms, r.id, { ...r }),
+    setRoomTopic: async (r, topic) => void (rooms.get(r.id)!.topic = topic),
     addMemberCount: async (r, d) => void (rooms.get(r.id)!.memberCount += d),
     getMembership: async (u, r) => memberships.get(key(u, r)),
     listMemberships: async (u) => [...memberships.values()].filter((m) => m.userId === u),

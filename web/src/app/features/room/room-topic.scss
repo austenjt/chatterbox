@@ -1,0 +1,7 @@
+:host { display: block; }
+h2 { font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; color: var(--cb-muted); }
+p { overflow-wrap: anywhere; }
+form { display: grid; gap: .5rem; }
+textarea { box-sizing: border-box; width: 100%; resize: vertical; font: inherit; color: inherit; background: var(--cb-bg); border: 1px solid var(--cb-input-border); border-radius: 4px; padding: .4rem .5rem; }
+.error { margin: 0; }
+.actions { display: flex; gap: .5rem; }

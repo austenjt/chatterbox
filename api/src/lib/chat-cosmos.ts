@@ -75,6 +75,10 @@ export const cosmosChatStore: ChatStore = {
       communityId,
     ),
   createRoom: (room) => create('rooms', room),
+  async setRoomTopic(room, topic) {
+    // A patch, so a member count changing at the same moment is not overwritten.
+    await c('rooms').item(room.id, room.communityId).patch([{ op: 'set', path: '/topic', value: topic }]);
+  },
   async addMemberCount(room, delta) {
     await c('rooms').item(room.id, room.communityId).patch([{ op: 'incr', path: '/memberCount', value: delta }]);
   },

@@ -21,6 +21,8 @@ export class SignalRService {
   readonly unread$ = new Subject<ReadState>();
   /** The signed-in user was removed from a room or given another role in it. */
   readonly membership$ = new Subject<{ roomId: string }>();
+  /** A room's details, such as its topic, changed. */
+  readonly roomUpdated$ = new Subject<{ roomId: string }>();
   /** Emits whenever messages may have been missed and should be fetched. */
   readonly resync$ = new Subject<void>();
 
@@ -51,6 +53,7 @@ export class SignalRService {
       connection.on(event, (message: Message) => this.messageChanged$.next(message));
     }
     connection.on('membership.changed', (change: { roomId: string }) => this.membership$.next(change));
+    connection.on('room.updated', (change: { roomId: string }) => this.roomUpdated$.next(change));
     connection.on('unread.updated', (state: ReadState) => this.unread$.next(state));
     connection.onreconnecting(() => this.state.set('offline'));
     connection.onreconnected(() => this.connected());

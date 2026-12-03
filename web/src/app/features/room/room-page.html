@@ -5,6 +5,9 @@
     <header class="pane-header">
       <span class="avatar" aria-hidden="true" [style.background]="color(details.value().id)">{{ details.value().name.charAt(0).toUpperCase() }}</span>
       <h1>{{ details.value().communityId }}/{{ details.value().name }}</h1>
+      @if (isOwner()) {
+        <span class="owner-badge" title="You own this room">Owner</span>
+      }
       <p>{{ details.value().topic }}</p>
       <button type="button" class="btn secondary" [attr.aria-expanded]="panelOpen()" (click)="panelOpen.set(!panelOpen())">Info</button>
     </header>
@@ -45,8 +48,12 @@
   @if (panelOpen()) {
     <aside aria-label="Room information">
       <button type="button" class="close" aria-label="Close room information" (click)="panelOpen.set(false)">✕</button>
-      <h2>Topic</h2>
-      <p>{{ details.value().topic || 'No topic yet.' }}</p>
+      <app-room-topic
+        [roomId]="details.value().id"
+        [topic]="details.value().topic"
+        [canEdit]="isOwner()"
+        (saved)="details.set($event)"
+      />
       <app-room-people
         [roomId]="details.value().id"
         [count]="details.value().memberCount"

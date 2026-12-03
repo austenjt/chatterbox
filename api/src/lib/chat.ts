@@ -12,6 +12,7 @@ export interface ChatStore {
   getRoom(communityId: string, roomId: string): Promise<Room | undefined>;
   searchRooms(q: string, communityId?: string): Promise<Room[]>;
   createRoom(r: Room): Promise<boolean>;
+  setRoomTopic(room: Room, topic: string): Promise<void>;
   addMemberCount(room: Room, delta: number): Promise<void>;
   getMembership(userId: string, roomId: string): Promise<Membership | undefined>;
   listMemberships(userId: string): Promise<Membership[]>;
@@ -51,7 +52,10 @@ const slug = z
 const name = z.string().trim().min(2).max(50);
 
 export const newCommunity = z.object({ slug: slug.refine((s) => !RESERVED.includes(s), 'is reserved'), name });
-export const newRoom = z.object({ communityId: slug, slug, name, topic: z.string().trim().max(200).default('') });
+const topic = z.string().trim().max(200);
+
+export const newRoom = z.object({ communityId: slug, slug, name, topic: topic.default('') });
+export const roomChange = z.object({ topic });
 
 export async function createCommunity(store: ChatStore, userId: string, input: z.output<typeof newCommunity>) {
   const community: Community = { id: input.slug, name: input.name, ownerId: userId, createdAt: new Date().toISOString() };
@@ -114,6 +118,14 @@ export async function requireMember(store: ChatStore, userId: string, roomId: st
   const membership = await store.getMembership(userId, roomId);
   if (!membership) throw new HttpError(403, 'Join the room first');
   return membership;
+}
+
+export async function changeTopic(store: ChatStore, userId: string, roomId: string, { topic }: z.output<typeof roomChange>): Promise<Room> {
+  const { role } = await requireMember(store, userId, roomId);
+  if (role !== 'owner') throw new HttpError(403, 'Only the room owner can change the topic');
+  const room = await findRoom(store, roomId);
+  await store.setRoomTopic(room, topic);
+  return { ...room, topic };
 }
 
 export async function myRooms(store: ChatStore, userId: string) {

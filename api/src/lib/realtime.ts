@@ -28,6 +28,9 @@ const toRoom = (target: string) => (message: Message) => ({
   arguments: [message],
 });
 
+/** Tells everyone in a room that its details changed, so they should read them again. */
+export const roomUpdated = (roomId: string) => ({ target: 'room.updated', groupName: roomGroup(roomId), arguments: [{ roomId }] });
+
 export const messageCreated = toRoom('message.created');
 export const messageUpdated = toRoom('message.updated');
 export const messageDeleted = toRoom('message.deleted');

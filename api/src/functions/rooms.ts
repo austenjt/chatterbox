@@ -1,7 +1,7 @@
 import * as chat from '../lib/chat';
 import { cosmosChatStore as store } from '../lib/chat-cosmos';
 import { readBody } from '../lib/http';
-import { groupAction, signalrOutput } from '../lib/realtime';
+import { groupAction, roomUpdated, signalrOutput } from '../lib/realtime';
 import { limits } from '../lib/rate-limit';
 import { ok, route } from '../lib/route';
 import { cosmosUserStore, upsertUser } from '../lib/users';
@@ -38,6 +38,19 @@ route(
 );
 
 route('getRoom', 'GET', 'rooms/{roomId}', async (req) => ok(await chat.findRoom(store, req.params.roomId)));
+
+route(
+  'updateRoom',
+  'PATCH',
+  'rooms/{roomId}',
+  async (req, p, ctx) => {
+    const { roomId } = req.params;
+    const room = await chat.changeTopic(store, p.userId, roomId, await readBody(req, chat.roomChange));
+    ctx.extraOutputs.set(signalrOutput, [roomUpdated(roomId)]);
+    return ok(room);
+  },
+  { extraOutputs: [signalrOutput], limit: limits.change },
+);
 
 route(
   'joinRoom',

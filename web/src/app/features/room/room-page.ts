@@ -13,11 +13,12 @@ import { ReadMarker } from '../chat/read-marker';
 import { linksIn } from '../chat/links';
 import { avatarColor } from '../../shared/avatar';
 import { RoomPeople } from './room-people';
+import { RoomTopic } from './room-topic';
 import { Logo } from '../../shared/logo';
 
 @Component({
   selector: 'app-room-page',
-  imports: [MessageList, Composer, Logo, RoomPeople],
+  imports: [MessageList, Composer, Logo, RoomPeople, RoomTopic],
   host: { '(document:keydown.escape)': 'closeOverlay()' },
   providers: [ChatStore, ReadMarker],
   templateUrl: './room-page.html',
@@ -46,6 +47,7 @@ export class RoomPage {
   protected readonly color = avatarColor;
   protected readonly myRole = computed(() => this.store.find(this.roomId())?.role ?? 'member');
   protected readonly myId = computed(() => (this.store.me.hasValue() ? this.store.me.value().id : ''));
+  protected readonly isOwner = computed(() => this.myRole() === 'owner');
   private readonly list = viewChild(MessageList);
   /** Newest first, from the messages loaded so far. */
   protected readonly links = computed(() =>
@@ -57,6 +59,11 @@ export class RoomPage {
   constructor() {
     inject(ReadMarker);
     this.realtime.membership$.pipe(takeUntilDestroyed()).subscribe(() => this.refresh());
+    this.realtime.roomUpdated$.pipe(takeUntilDestroyed()).subscribe(({ roomId }) => {
+      if (roomId === this.roomId()) this.details.reload();
+    });
+    // A topic change may have been missed while disconnected.
+    this.realtime.resync$.pipe(takeUntilDestroyed()).subscribe(() => this.details.reload());
     effect(() => {
       const roomId = this.joined() ? this.roomId() : null;
       untracked(() => this.messages.open(roomId));

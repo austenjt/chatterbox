@@ -85,7 +85,7 @@ Only endpoints still to be built are listed. All routes are prefixed `/api`. Val
 
 No MVP endpoints remain. Routes are prefixed `/api`, validation uses `zod`, and errors follow RFC 7807 (`application/problem+json`).
 
-**SignalR events still to add (server to client):** `room.updated`, `presence.changed` (post-MVP).
+**SignalR events still to add (server to client):** `presence.changed` (post-MVP).
 
 **Functions still to add:** (later) a timer trigger for housekeeping.
 
@@ -110,7 +110,7 @@ Phases 0 to 6 are built. What is left:
 
 ### Checks that need people
 - Your review of the look: all five colour schemes, wide and phone-sized screens.
-- With two real accounts on the live site: a second person joins a room and sees it in the sidebar; real-time chat across two browsers including a network drop; unread badges appear and clear; moderator appointment, removal, unblocking and reports.
+- With two real accounts on the live site: the owner changes a topic and the other person sees it without reloading; a second person joins a room and sees it in the sidebar; real-time chat across two browsers including a network drop; unread badges appear and clear; moderator appointment, removal, unblocking and reports.
 
 ### Improvements
 - ESLint and lint-staged.

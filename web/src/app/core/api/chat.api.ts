@@ -43,6 +43,9 @@ export class ChatApi {
   createRoom(body: { communityId: string; slug: string; name: string; topic: string }) {
     return this.http.post<Room>(api('/rooms'), body);
   }
+  setTopic(roomId: string, topic: string) {
+    return this.http.patch<Room>(api(`/rooms/${roomId}`), { topic });
+  }
   join(roomId: string) {
     return this.http.post<void>(api(`/rooms/${roomId}/join`), null);
   }

@@ -1,0 +1,27 @@
+<h2>Topic</h2>
+@if (canEdit() && draft() !== null) {
+  <form (submit)="save($event)">
+    <textarea
+      #box
+      aria-label="Room topic"
+      rows="3"
+      maxlength="200"
+      [value]="draft()"
+      (input)="draft.set($any($event.target).value)"
+      (keydown.escape)="cancel($event)"
+      (keydown.enter)="save($event)"
+    ></textarea>
+    @if (error()) {
+      <p class="error" role="alert">{{ error() }}</p>
+    }
+    <div class="actions">
+      <button type="submit" class="btn" [disabled]="busy()">Save</button>
+      <button type="button" class="btn secondary" (click)="cancel()">Cancel</button>
+    </div>
+  </form>
+} @else {
+  <p>{{ topic() || 'No topic yet.' }}</p>
+  @if (canEdit()) {
+    <button type="button" class="btn secondary" (click)="edit()">Edit topic</button>
+  }
+}
