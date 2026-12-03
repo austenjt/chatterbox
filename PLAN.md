@@ -4,7 +4,7 @@ A community chat app with a three-pane layout: a left room list, a central messa
 
 **Audience:** friends or a small group of known users.
 
-**Status (2026-12-02):** in production at https://chatterbox.im; operations are in the [runbook](docs/runbook.md). Finished work has been removed from this plan; see [README.md](README.md) for how to run and deploy what exists.
+**Status (2026-12-02):** in production at https://chatterbox.im; deployment is described in [deployment and configuration](docs/deployment.md) and operations in the [runbook](docs/runbook.md). Finished work has been removed from this plan; see [README.md](README.md) for how to run and deploy what exists.
 
 **Stack**
 
@@ -16,7 +16,7 @@ A community chat app with a three-pane layout: a left room list, a central messa
 | Real-time | Azure SignalR Service, **Serverless** mode, wired through Functions bindings |
 | Auth | Microsoft Entra External ID (`chatterboxim` tenant), email + password; MSAL in Angular, JWT validation in Functions |
 | Hosting | Static Web Apps Free (Angular) + Functions Flex Consumption (called directly, with CORS) |
-| IaC / CI | Bicep + Azure Developer CLI (`azd`) + GitHub Actions |
+| IaC / CI | Bicep + Azure CLI deploy scripts + GitHub Actions (build and test) |
 
 ## 1. Goals and non-goals
 
@@ -195,7 +195,7 @@ SignalR is the main fixed production cost. Alternative: Azure Web PubSub (simila
 | Cosmos serverless 5,000 RU/s burst limit, single region | Keep queries single-partition; monitor 429s; move to autoscale provisioned throughput if load demands (data model unchanged). |
 | Hot rooms exceeding the 20 GB logical-partition limit | Synthetic partition key `roomId_YYYYMM`, or archive old messages. Not an MVP concern. |
 | SignalR free-tier limits (20 connections) | An alert fires above 16; move to Standard if outgrown. |
-| Functions cold starts hurt send latency | Flex Consumption with always-ready instances = 1 in prod for messaging functions. |
+| Functions cold starts hurt send latency | Not mitigated yet: an always-ready instance would help but costs money (see Ideas). |
 | Change feed lag delays unread counts | Acceptable (a few seconds; the feed is polled every 2 s, and a scaled-to-zero app may take longer); the send path doesn't depend on it. |
 | Unread counting cost grows with room size (recounted per member on each change) | Fine for a small group; counts stop at 100. Revisit with incremental counters for large rooms. |
 

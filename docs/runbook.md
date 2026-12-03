@@ -12,7 +12,7 @@ There is one environment, **production**. Some Azure resource names contain `dev
 | Azure | subscription `6a88da8f-a3ab-49f5-92b7-097a0c5e2a39`, resource group `chatterbox-rg` |
 
 ## Deploy
-Commit on `main`, check that tests pass (see the README), then:
+Settings and setup are in [deployment and configuration](deployment.md). Commit on `main`, check that tests pass (see the README), then:
 
 ```bash
 bash scripts/deploy-api.sh

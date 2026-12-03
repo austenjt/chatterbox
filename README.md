@@ -10,7 +10,7 @@ cd api && npm ci && cp local.settings.sample.json local.settings.json && npm sta
 cd web && npm ci && npx ng serve     # http://localhost:4200 (proxies /api to :7071)
 ```
 
-Real-time chat uses the Azure SignalR instance `cb-dev-signalr-d5proe`, also with your `az login`: your user needs the **SignalR Service Owner** role on that resource. Copy the `AzureSignalRConnectionString__serviceUri` and `AZURE_TENANT_ID` settings from `local.settings.sample.json` into an older `local.settings.json`, along with `COSMOS__accountEndpoint` and `CHANGEFEED_PREFIX` (the unread-count trigger needs them; each environment uses its own prefix), then restart `npm start`.
+Real-time chat uses the Azure SignalR instance `cb-dev-signalr-d5proe`, also with your `az login`. Your user needs data roles on SignalR and Cosmos DB; see [local development access](docs/deployment.md#local-development-access). If your `local.settings.json` is older than the sample, copy the missing settings across and restart `npm start`.
 
 Local development uses the serverless Cosmos DB account `chatterboxim-cosmos` in `chatterbox-rg` (no Cosmos emulator). `npm start` in `api/` also runs Azurite, the local storage emulator that Functions needs, keeping its data in `api/.azurite/`.
 
@@ -18,15 +18,10 @@ Local development uses the serverless Cosmos DB account `chatterboxim-cosmos` in
 `cd api && npm test` · `cd web && npx ng test --watch=false`
 
 ## Deploy (production)
-See the [runbook](docs/runbook.md) for checks, rollback, alerts and backups.
 
-Live site: https://witty-forest-0e9d3431e.6.azurestaticapps.net · API: https://cb-dev-api-d5proe.azurewebsites.net/api
+Live site: https://chatterbox.im · API: https://cb-dev-api-d5proe.azurewebsites.net/api
 
-Infrastructure (the `dev` in the parameter and resource names is historical: this is production, and changing it would create new resources):
-
-```bash
-az deployment group create --subscription 6a88da8f-a3ab-49f5-92b7-097a0c5e2a39 -g chatterbox-rg --template-file infra/main.bicep --parameters environmentName=dev
-```
+Pushing to GitHub does not deploy. From the repository root:
 
 ```bash
 bash scripts/deploy-api.sh
@@ -36,8 +31,4 @@ bash scripts/deploy-api.sh
 bash scripts/deploy-web.sh
 ```
 
-Custom domain: `chatterbox.im` (DNS at Namecheap).
-
-## Auth
-Microsoft Entra External ID tenant `chatterboxim`, app registration `chatterbox-spa`, user flow `signupsignin`.
-New web origins need an `/auth-callback` SPA redirect URI on the app registration and a CORS entry in `infra/main.bicep`.
+Infrastructure, settings, authentication and domain setup are in [deployment and configuration](docs/deployment.md). Checks, rollback, alerts and backups are in the [runbook](docs/runbook.md).
