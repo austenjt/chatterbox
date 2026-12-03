@@ -57,6 +57,20 @@ describe('communities and rooms', () => {
     expect((await store.searchRooms('')).map((r) => r.id)).toEqual(['angular~cli']);
   });
 
+  it('keeps a hidden room visible to the people already in it', async () => {
+    await chat.joinRoom(store, 'bob', 'angular~core');
+    await chat.changeCommunity(store, 'ann', 'angular', { isPublic: false });
+    const seen = async (who: string, q = '') => (await chat.findRooms(store, who, { q })).map((r) => r.id);
+    expect(await seen('bob')).toEqual(['angular~core']);
+    expect(await seen('bob', 'CO')).toEqual(['angular~core']);
+    expect(await seen('bob', 'zzz')).toEqual([]);
+    expect(await seen('eve')).toEqual([]);
+    expect(await chat.visibleCommunities(store, 'bob')).toHaveLength(1);
+    expect((await chat.findRooms(store, 'bob', { q: '' }))[0]).not.toHaveProperty('role');
+    await chat.leaveRoom(store, 'bob', 'angular~core');
+    expect(await seen('bob')).toEqual([]);
+  });
+
   it('keeps a community whose remaining rooms are hidden', async () => {
     await chat.createRoom(store, 'ann', { communityId: 'angular', slug: 'cli', name: 'cli', topic: '' });
     await chat.changeRoom(store, 'ann', 'angular~cli', { isPublic: false });

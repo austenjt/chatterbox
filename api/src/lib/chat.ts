@@ -154,9 +154,27 @@ export async function requireMember(store: ChatStore, userId: string, roomId: st
   return membership;
 }
 
-/** Communities that are public, and the user's own. */
+/** Communities that are public, the user's own, and those with a room the user is in. */
 export async function visibleCommunities(store: ChatStore, userId: string) {
-  return (await store.listCommunities()).filter((c) => c.isPublic !== false || c.ownerId === userId);
+  const joined = new Set((await store.listMemberships(userId)).map((m) => m.roomId.split('~')[0]));
+  return (await store.listCommunities()).filter((c) => c.isPublic !== false || c.ownerId === userId || joined.has(c.id));
+}
+
+/** Public rooms, and those the user is already in: to a member, a room is never hidden. */
+export async function findRooms(store: ChatStore, userId: string, { q, communityId }: z.output<typeof roomSearch>): Promise<Room[]> {
+  const [listed, mine] = await Promise.all([store.searchRooms(q, communityId), myRooms(store, userId)]);
+  const shown = new Set(listed.map((r) => r.id));
+  const wanted = q.toLowerCase();
+  const hidden = mine.filter(
+    (r) =>
+      !shown.has(r.id) &&
+      r.isPublic === false &&
+      (!communityId || r.communityId === communityId) &&
+      (r.name.toLowerCase().includes(wanted) || r.id.includes(wanted)),
+  );
+  // Only the room itself: the member's own role and unread state stay out of search results.
+  const rooms = await Promise.all(hidden.map((r) => findRoom(store, r.id)));
+  return [...listed, ...rooms];
 }
 
 export async function roomDetails(store: ChatStore, roomId: string): Promise<RoomDetails> {

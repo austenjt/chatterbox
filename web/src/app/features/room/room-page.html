@@ -8,7 +8,8 @@
       @if (isOwner()) {
         <span class="owner-badge" title="You own this room">Owner</span>
       }
-      @if (details.value().isPublic === false) {
+      <!-- To everyone else in the room it is simply a room; the owner needs to know the setting. -->
+      @if (isOwner() && details.value().isPublic === false) {
         <span class="owner-badge" title="Not listed in Explore. People with the link can still join.">Not public</span>
       }
       <p>{{ details.value().topic }}</p>

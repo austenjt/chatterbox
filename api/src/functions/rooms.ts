@@ -31,10 +31,9 @@ route(
   { limit: limits.create },
 );
 
-route('searchRooms', 'GET', 'rooms', async (req) => {
-  const { q, communityId } = chat.roomSearch.parse(Object.fromEntries(req.query));
-  return ok(await store.searchRooms(q, communityId));
-});
+route('searchRooms', 'GET', 'rooms', async (req, p) =>
+  ok(await chat.findRooms(store, p.userId, chat.roomSearch.parse(Object.fromEntries(req.query)))),
+);
 
 route(
   'createRoom',

@@ -21,7 +21,7 @@ import { ChatApi, RoomDetails, errorText } from '../../core/api/chat.api';
       } @else {
         Public rooms are listed in Explore.
       }
-      Anyone signed in who has a room’s link can still join it.
+      People already in a room still see it. Anyone signed in who has its link can join.
     </small>
     @if (error()) {
       <p class="error" role="alert">{{ error() }}</p>
