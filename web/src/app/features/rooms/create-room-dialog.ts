@@ -39,6 +39,8 @@ export class CreateRoomDialog {
   protected readonly error = signal<string | null>(null);
 
   protected readonly communitySlug = computed(() => this.communityId() || toSlug(this.communityName()));
+  /** One of my communities that a typed "new" name actually refers to. */
+  protected readonly existing = computed(() => this.owned().find((c) => c.id === this.communitySlug()));
   protected readonly roomSlug = computed(() => toSlug(this.roomName()));
   protected readonly valid = computed(() => this.communitySlug().length >= 2 && this.roomSlug().length >= 2);
 
@@ -64,7 +66,7 @@ export class CreateRoomDialog {
     this.error.set(null);
     try {
       const communityId = this.communitySlug();
-      if (!this.communityId()) {
+      if (!this.communityId() && !this.existing()) {
         await firstValueFrom(this.chat.createCommunity({ slug: communityId, name: this.communityName().trim() }));
         // Keep it selected, so a failed room step can be retried without recreating the community.
         this.communityId.set(communityId);

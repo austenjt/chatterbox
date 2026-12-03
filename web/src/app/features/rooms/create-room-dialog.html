@@ -15,6 +15,9 @@
         Community name
         <input maxlength="40" [value]="communityName()" (input)="communityName.set($any($event.target).value)" />
       </label>
+      @if (existing(); as community) {
+        <small>You already have {{ community.name }}. The room will be added to it.</small>
+      }
     }
     <label class="field">
       Room name
