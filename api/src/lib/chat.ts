@@ -1,6 +1,6 @@
 import { encodeTime } from 'ulid';
 import { z } from 'zod';
-import { Ban, Community, Member, Membership, Message, Report, Room } from '../models/chat';
+import { Ban, Community, Member, Membership, Message, Report, Room, RoomDetails } from '../models/chat';
 import { User } from '../models/user';
 import { HttpError } from './http';
 
@@ -10,10 +10,14 @@ export interface ChatStore {
   /** Resolves false when the id is already taken. */
   createCommunity(c: Community): Promise<boolean>;
   deleteCommunity(id: string): Promise<void>;
+  setCommunityPublic(id: string, isPublic: boolean): Promise<void>;
   getRoom(communityId: string, roomId: string): Promise<Room | undefined>;
+  /** Public rooms only. */
   searchRooms(q: string, communityId?: string): Promise<Room[]>;
+  /** Every room of a community, public or not. */
+  listRooms(communityId: string): Promise<Room[]>;
   createRoom(r: Room): Promise<boolean>;
-  setRoomTopic(room: Room, topic: string): Promise<void>;
+  updateRoom(room: Room, changes: Partial<Pick<Room, 'topic' | 'isPublic'>>): Promise<void>;
   addMemberCount(room: Room, delta: number): Promise<void>;
   markRoomClosed(room: Room): Promise<void>;
   /** Deletes everything kept for a room except the room itself, and resolves who was in it. */
@@ -60,7 +64,10 @@ export const newCommunity = z.object({ slug: slug.refine((s) => !RESERVED.includ
 const topic = z.string().trim().max(200);
 
 export const newRoom = z.object({ communityId: slug, slug, name, topic: topic.default('') });
-export const roomChange = z.object({ topic });
+export const roomChange = z
+  .object({ topic: topic.optional(), isPublic: z.boolean().optional() })
+  .refine((c) => c.topic !== undefined || c.isPublic !== undefined, 'nothing to change');
+export const communityChange = z.object({ isPublic: z.boolean() });
 
 export async function createCommunity(store: ChatStore, userId: string, input: z.output<typeof newCommunity>) {
   const community: Community = { id: input.slug, name: input.name, ownerId: userId, createdAt: new Date().toISOString() };
@@ -108,7 +115,7 @@ async function closeRoom(store: ChatStore, room: Room) {
   const members = await store.purgeRoom(room.id);
   await store.deleteRoom(room);
   // A community goes with its last room.
-  if (!(await store.searchRooms('', room.communityId)).length) await store.deleteCommunity(room.communityId);
+  if (!(await store.listRooms(room.communityId)).length) await store.deleteCommunity(room.communityId);
   return members;
 }
 
@@ -125,6 +132,7 @@ export async function createRoom(store: ChatStore, userId: string, input: z.outp
     memberCount: 0,
     createdBy: userId,
     createdAt: new Date().toISOString(),
+    isPublic: community.isPublic !== false,
   };
   if (!(await store.createRoom(room))) {
     // A deletion that failed halfway leaves a closed room behind, which may be replaced.
@@ -146,12 +154,37 @@ export async function requireMember(store: ChatStore, userId: string, roomId: st
   return membership;
 }
 
-export async function changeTopic(store: ChatStore, userId: string, roomId: string, { topic }: z.output<typeof roomChange>): Promise<Room> {
-  const { role } = await requireMember(store, userId, roomId);
-  if (role !== 'owner') throw new HttpError(403, 'Only the room owner can change the topic');
+/** Communities that are public, and the user's own. */
+export async function visibleCommunities(store: ChatStore, userId: string) {
+  return (await store.listCommunities()).filter((c) => c.isPublic !== false || c.ownerId === userId);
+}
+
+export async function roomDetails(store: ChatStore, roomId: string): Promise<RoomDetails> {
   const room = await findRoom(store, roomId);
-  await store.setRoomTopic(room, topic);
-  return { ...room, topic };
+  const community = await store.getCommunity(room.communityId);
+  return { ...room, isPublic: room.isPublic !== false, communityIsPublic: community?.isPublic !== false };
+}
+
+/** The owner changes a room's topic or whether it is listed publicly. */
+export async function changeRoom(store: ChatStore, userId: string, roomId: string, changes: z.output<typeof roomChange>) {
+  const { role } = await requireMember(store, userId, roomId);
+  if (role !== 'owner') throw new HttpError(403, 'Only the room owner can change the room');
+  const room = await roomDetails(store, roomId);
+  if (changes.isPublic && !room.communityIsPublic) throw new HttpError(409, 'Make the community public first');
+  await store.updateRoom(room, changes);
+  return { ...room, ...changes };
+}
+
+/** Hiding a community hides all its rooms. Showing it again leaves each room as it is. Resolves the rooms that changed. */
+export async function changeCommunity(store: ChatStore, userId: string, communityId: string, { isPublic }: z.output<typeof communityChange>) {
+  const community = /^[a-z0-9-]{1,40}$/.test(communityId) ? await store.getCommunity(communityId) : undefined;
+  if (!community) throw new HttpError(404, 'Community not found');
+  if (community.ownerId !== userId) throw new HttpError(403, 'Only the community owner can change it');
+  const rooms = await store.listRooms(communityId);
+  // Rooms first, so that none is ever public inside a community that is not.
+  if (!isPublic) for (const room of rooms) await store.updateRoom(room, { isPublic: false });
+  await store.setCommunityPublic(communityId, isPublic);
+  return rooms.map((r) => r.id);
 }
 
 export async function myRooms(store: ChatStore, userId: string) {

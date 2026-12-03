@@ -24,7 +24,7 @@ A community chat app with a three-pane layout: a left room list, a central messa
 1. Near-zero cost when idle (serverless everywhere).
 
 ### Non-goals (post-MVP)
-Private rooms and DMs, threads, file uploads, Matrix federation, mobile apps, voice/video, moderation tooling beyond basics, full-text search across all history.
+Invite-only rooms (a room that is not public is only unlisted) and DMs, threads, file uploads, Matrix federation, mobile apps, voice/video, moderation tooling beyond basics, full-text search across all history.
 
 ---
 
@@ -110,7 +110,7 @@ Phases 0 to 6 are built. What is left:
 
 ### Checks that need people
 - Your review of the look: all five colour schemes, wide and phone-sized screens.
-- With two real accounts on the live site: the owner leaves a room and the other person is sent home with a notice; the owner changes a topic and the other person sees it without reloading; a second person joins a room and sees it in the sidebar; real-time chat across two browsers including a network drop; unread badges appear and clear; moderator appointment, removal, unblocking and reports.
+- With two real accounts on the live site: a room that is not public is missing from the other person's Explore but opens from its link; the owner leaves a room and the other person is sent home with a notice; the owner changes a topic and the other person sees it without reloading; a second person joins a room and sees it in the sidebar; real-time chat across two browsers including a network drop; unread badges appear and clear; moderator appointment, removal, unblocking and reports.
 
 ### Improvements
 - ESLint and lint-staged.

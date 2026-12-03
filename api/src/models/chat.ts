@@ -3,6 +3,7 @@ export interface Community {
   name: string;
   ownerId: string;
   createdAt: string;
+  isPublic?: boolean; // absent means public
 }
 
 export interface Room {
@@ -15,7 +16,11 @@ export interface Room {
   createdBy: string;
   createdAt: string;
   closed?: boolean; // being deleted: treated as gone
+  isPublic?: boolean; // absent means public; never true in a community that is not
 }
+
+/** A room as shown on its page, with both visibility settings spelled out. */
+export type RoomDetails = Room & { isPublic: boolean; communityIsPublic: boolean };
 
 export interface Membership {
   id: string; // roomId

@@ -95,20 +95,26 @@ export const cosmosChatStore: ChatStore = {
   listCommunities: () => query<Community>('communities', { query: 'SELECT TOP 100 * FROM c' }),
   createCommunity: (community) => create('communities', community),
   deleteCommunity: (id) => remove('communities', id, id),
+  async setCommunityPublic(id, isPublic) {
+    await c('communities').item(id, id).patch([{ op: 'set', path: '/isPublic', value: isPublic }]);
+  },
+  listRooms: (communityId) => query<Room>('rooms', { query: 'SELECT * FROM c WHERE NOT IS_DEFINED(c.closed)' }, communityId),
   getRoom: (communityId, roomId) => read<Room>('rooms', roomId, communityId),
   searchRooms: (q, communityId) =>
     query<Room>(
       'rooms',
       {
-        query: 'SELECT TOP 50 * FROM c WHERE NOT IS_DEFINED(c.closed) AND (@q = "" OR CONTAINS(c.name, @q, true) OR CONTAINS(c.id, @q, true))',
+        query: 'SELECT TOP 50 * FROM c WHERE NOT IS_DEFINED(c.closed) AND (NOT IS_DEFINED(c.isPublic) OR c.isPublic = true) AND (@q = "" OR CONTAINS(c.name, @q, true) OR CONTAINS(c.id, @q, true))',
         parameters: [{ name: '@q', value: q }],
       },
       communityId,
     ),
   createRoom: (room) => create('rooms', room),
-  async setRoomTopic(room, topic) {
+  async updateRoom(room, changes) {
     // A patch, so a member count changing at the same moment is not overwritten.
-    await c('rooms').item(room.id, room.communityId).patch([{ op: 'set', path: '/topic', value: topic }]);
+    await c('rooms')
+      .item(room.id, room.communityId)
+      .patch(Object.entries(changes).map(([key, value]) => ({ op: 'set' as const, path: `/${key}`, value })));
   },
   async addMemberCount(room, delta) {
     await c('rooms').item(room.id, room.communityId).patch([{ op: 'incr', path: '/memberCount', value: delta }]);

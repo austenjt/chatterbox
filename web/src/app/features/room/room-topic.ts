@@ -1,6 +1,6 @@
 import { Component, ElementRef, afterRenderEffect, inject, input, linkedSignal, output, viewChild } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { ChatApi, Room, errorText } from '../../core/api/chat.api';
+import { ChatApi, RoomDetails, errorText } from '../../core/api/chat.api';
 
 /** The room's topic, which its owner can change. */
 @Component({
@@ -13,7 +13,7 @@ export class RoomTopic {
   readonly topic = input.required<string>();
   readonly canEdit = input(false);
   /** The room as saved. */
-  readonly saved = output<Room>();
+  readonly saved = output<RoomDetails>();
 
   private readonly chat = inject(ChatApi);
   /** The text being edited, or null while not editing. */

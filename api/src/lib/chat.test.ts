@@ -22,7 +22,7 @@ describe('communities and rooms', () => {
   });
 
   it('lets only the room owner change the topic', async () => {
-    const change = (who: string, topic: string) => chat.changeTopic(store, who, 'angular~core', { topic });
+    const change = (who: string, topic: string) => chat.changeRoom(store, who, 'angular~core', { topic });
     await expect(change('bob', 'mine now')).rejects.toMatchObject({ status: 403 });
     await chat.joinRoom(store, 'bob', 'angular~core');
     await expect(change('bob', 'mine now')).rejects.toMatchObject({ status: 403 });
@@ -30,6 +30,38 @@ describe('communities and rooms', () => {
     expect(await chat.findRoom(store, 'angular~core')).toMatchObject({ topic: 'Signals', memberCount: 2 });
     await change('ann', '');
     expect((await chat.findRoom(store, 'angular~core')).topic).toBe('');
+  });
+
+  it('hides rooms that are not public from search, but not from people with the link', async () => {
+    await expect(chat.changeRoom(store, 'bob', 'angular~core', { isPublic: false })).rejects.toMatchObject({ status: 403 });
+    await chat.changeRoom(store, 'ann', 'angular~core', { isPublic: false });
+    expect(await store.searchRooms('')).toEqual([]);
+    expect(await chat.roomDetails(store, 'angular~core')).toMatchObject({ isPublic: false, communityIsPublic: true });
+    await chat.joinRoom(store, 'bob', 'angular~core');
+    expect(await chat.myRooms(store, 'bob')).toHaveLength(1);
+  });
+
+  it('allows no public room in a community that is not public', async () => {
+    await expect(chat.changeCommunity(store, 'bob', 'angular', { isPublic: false })).rejects.toMatchObject({ status: 403 });
+    expect(await chat.changeCommunity(store, 'ann', 'angular', { isPublic: false })).toEqual(['angular~core']);
+    expect(await store.searchRooms('')).toEqual([]);
+    expect(await chat.visibleCommunities(store, 'bob')).toEqual([]);
+    expect(await chat.visibleCommunities(store, 'ann')).toHaveLength(1);
+    await expect(chat.changeRoom(store, 'ann', 'angular~core', { isPublic: true })).rejects.toMatchObject({ status: 409 });
+    await chat.createRoom(store, 'ann', { communityId: 'angular', slug: 'cli', name: 'cli', topic: '' });
+    expect(await store.searchRooms('')).toEqual([]);
+    // Public again: rooms stay hidden until each is switched on.
+    await chat.changeCommunity(store, 'ann', 'angular', { isPublic: true });
+    expect(await store.searchRooms('')).toEqual([]);
+    await chat.changeRoom(store, 'ann', 'angular~cli', { isPublic: true });
+    expect((await store.searchRooms('')).map((r) => r.id)).toEqual(['angular~cli']);
+  });
+
+  it('keeps a community whose remaining rooms are hidden', async () => {
+    await chat.createRoom(store, 'ann', { communityId: 'angular', slug: 'cli', name: 'cli', topic: '' });
+    await chat.changeRoom(store, 'ann', 'angular~cli', { isPublic: false });
+    await chat.leaveRoom(store, 'ann', 'angular~core');
+    expect(await store.getCommunity('angular')).toBeDefined();
   });
 
   it('trims topics and limits their length', () => {

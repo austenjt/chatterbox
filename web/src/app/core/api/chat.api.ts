@@ -4,6 +4,7 @@ import { environment } from '../../../environments/environment';
 
 export interface Community { id: string; name: string; ownerId: string }
 export interface Room { id: string; communityId: string; slug: string; name: string; topic: string; memberCount: number }
+export type RoomDetails = Room & { isPublic: boolean; communityIsPublic: boolean };
 export interface ReadState { roomId: string; unreadCount: number; mentionCount: number; lastReadMessageId?: string }
 export type Role = 'owner' | 'moderator' | 'member';
 export type MyRoom = Room & Omit<ReadState, 'roomId'> & { role?: Role };
@@ -44,7 +45,13 @@ export class ChatApi {
     return this.http.post<Room>(api('/rooms'), body);
   }
   setTopic(roomId: string, topic: string) {
-    return this.http.patch<Room>(api(`/rooms/${roomId}`), { topic });
+    return this.http.patch<RoomDetails>(api(`/rooms/${roomId}`), { topic });
+  }
+  setRoomPublic(roomId: string, isPublic: boolean) {
+    return this.http.patch<RoomDetails>(api(`/rooms/${roomId}`), { isPublic });
+  }
+  setCommunityPublic(communityId: string, isPublic: boolean) {
+    return this.http.patch<void>(api(`/communities/${communityId}`), { isPublic });
   }
   join(roomId: string) {
     return this.http.post<void>(api(`/rooms/${roomId}/join`), null);

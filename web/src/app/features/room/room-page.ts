@@ -3,7 +3,7 @@ import { Component, computed, effect, inject, input, linkedSignal, signal, untra
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { ChatApi, Member, Room, api, errorText } from '../../core/api/chat.api';
+import { ChatApi, Member, RoomDetails, api, errorText } from '../../core/api/chat.api';
 import { RoomsStore } from '../../core/api/rooms.store';
 import { SignalRService } from '../../core/realtime/signalr.service';
 import { ChatStore } from '../chat/chat.store';
@@ -14,11 +14,12 @@ import { linksIn } from '../chat/links';
 import { avatarColor } from '../../shared/avatar';
 import { RoomPeople } from './room-people';
 import { RoomTopic } from './room-topic';
+import { RoomVisibility } from './room-visibility';
 import { Logo } from '../../shared/logo';
 
 @Component({
   selector: 'app-room-page',
-  imports: [MessageList, Composer, Logo, RoomPeople, RoomTopic],
+  imports: [MessageList, Composer, Logo, RoomPeople, RoomTopic, RoomVisibility],
   host: { '(document:keydown.escape)': 'closeOverlay()' },
   providers: [ChatStore, ReadMarker],
   templateUrl: './room-page.html',
@@ -36,7 +37,7 @@ export class RoomPage {
   protected readonly realtime = inject(SignalRService);
 
   private readonly roomId = computed(() => `${this.community()}~${this.room()}`);
-  protected readonly details = httpResource<Room>(() => api(`/rooms/${encodeURIComponent(this.roomId())}`));
+  protected readonly details = httpResource<RoomDetails>(() => api(`/rooms/${encodeURIComponent(this.roomId())}`));
   protected readonly members = httpResource<Member[]>(() => api(`/rooms/${encodeURIComponent(this.roomId())}/members`));
   protected readonly others = computed(() => {
     const me = this.store.me.hasValue() ? this.store.me.value().id : '';
