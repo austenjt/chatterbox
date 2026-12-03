@@ -5,19 +5,29 @@ import { roomLink } from '../core/api/chat.api';
 import { RoomsStore } from '../core/api/rooms.store';
 import { AuthService } from '../core/auth/auth.service';
 import { SignalRService } from '../core/realtime/signalr.service';
+import { ThemePicker } from '../core/theme/theme-picker';
+import { avatarColor } from '../shared/avatar';
+import { Logo } from '../shared/logo';
+import { RoomSwitcher, isSwitcherShortcut } from '../features/rooms/room-switcher';
 import { CreateRoomDialog } from '../features/rooms/create-room-dialog';
 
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, CreateRoomDialog],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, CreateRoomDialog, RoomSwitcher, ThemePicker, Logo],
   providers: [RoomsStore, SignalRService],
   templateUrl: './shell.html',
+  host: { '(document:keydown)': 'shortcut($event)' },
   styleUrl: './shell.scss',
 })
 export class Shell {
   protected readonly auth = inject(AuthService);
   protected readonly store = inject(RoomsStore);
   protected readonly dialog = viewChild.required(CreateRoomDialog);
+  protected readonly switcher = viewChild.required(RoomSwitcher);
+  /** The room list drawer on narrow screens. */
+  protected readonly menuOpen = signal(false);
+  protected readonly modifier = /Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘' : 'Ctrl';
+  protected readonly color = avatarColor;
   protected readonly roomLink = roomLink;
   protected readonly badge = (count: number) => (count > 99 ? '99+' : String(count));
   protected readonly filter = signal('');
@@ -37,5 +47,20 @@ export class Shell {
     effect(() => {
       if (this.store.me.hasValue()) realtime.start(this.store.me.value().id);
     });
+  }
+
+  protected shortcut(event: KeyboardEvent) {
+    if (isSwitcherShortcut(event)) {
+      event.preventDefault();
+      this.menuOpen.set(false);
+      this.switcher().open();
+    } else if (event.key === 'Escape') {
+      this.menuOpen.set(false);
+    }
+  }
+
+  /** Choosing anything in the drawer closes it. */
+  protected navigated(event: Event) {
+    if ((event.target as HTMLElement).closest('a, .item')) this.menuOpen.set(false);
   }
 }

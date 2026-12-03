@@ -10,7 +10,7 @@ import { toSlug } from './slug';
   selector: 'app-create-room-dialog',
   templateUrl: './create-room-dialog.html',
   styles: `
-    dialog { border: 0; border-radius: 6px; width: min(26rem, 92vw); padding: 1.25rem; box-shadow: 0 10px 40px #0005; }
+    dialog { border: 1px solid var(--cb-border); border-radius: 6px; width: min(26rem, 92vw); padding: 1.25rem; box-shadow: 0 10px 40px #0005; }
     form { display: grid; gap: .75rem; }
     h2 { margin: 0; font-size: 1.15rem; }
     small { color: var(--cb-muted); }

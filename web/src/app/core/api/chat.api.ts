@@ -20,6 +20,7 @@ export interface Message {
   editedAt?: string;
   deletedAt?: string;
 }
+export interface Preview { url: string; title: string; description?: string; site: string }
 export interface MessagePage { messages: Message[]; hasMore: boolean }
 
 export const api = (path: string) => `${environment.apiBaseUrl}${path}`;

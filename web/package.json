@@ -18,6 +18,7 @@
     "@angular/platform-browser": "^22.2.0",
     "@angular/router": "^22.2.0",
     "@azure/msal-browser": "^5.31.0",
+    "@fontsource/source-sans-3": "^5.3.1",
     "@microsoft/signalr": "^11.0.0",
     "dompurify": "^3.5.1",
     "highlight.js": "^11.12.0",

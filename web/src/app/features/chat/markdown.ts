@@ -14,6 +14,7 @@ import typescript from 'highlight.js/lib/languages/typescript';
 import xml from 'highlight.js/lib/languages/xml';
 import yaml from 'highlight.js/lib/languages/yaml';
 import { Marked } from 'marked';
+import { EMOJI } from './emoji';
 
 for (const [name, language] of Object.entries({ bash, csharp, css, go, java, javascript, json, python, sql, typescript, xml, yaml })) {
   hljs.registerLanguage(name, language);
@@ -24,6 +25,20 @@ const escape = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};
 const marked = new Marked({
   gfm: true,
   breaks: true,
+  extensions: [
+    {
+      // :smile: style codes. Code spans and blocks are tokenised separately, so they stay literal.
+      name: 'emoji',
+      level: 'inline',
+      start: (src: string) => src.indexOf(':'),
+      tokenizer(src: string) {
+        const match = /^:([a-z0-9_+-]+):/.exec(src);
+        const found = match && EMOJI.get(match[1]);
+        return found ? { type: 'emoji', raw: match[0], char: found } : undefined;
+      },
+      renderer: (token) => token['char'] as string,
+    },
+  ],
   renderer: {
     // Typed HTML is shown as text, never interpreted.
     html: ({ text }) => escape(text),

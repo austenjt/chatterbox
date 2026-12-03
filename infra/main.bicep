@@ -63,6 +63,7 @@ var containers = [
   { name: 'messages', pk: '/roomId' }
   { name: 'memberships', pk: '/userId' }
   { name: 'leases', pk: '/id' }
+  { name: 'previews', pk: '/id', ttl: -1 } // cached link previews; each item sets its own lifetime
 ]
 
 resource cosmosContainers 'Microsoft.DocumentDB/databaseAccounts/sqlDatabases/containers@2024-11-15' = [for c in containers: {
@@ -72,6 +73,7 @@ resource cosmosContainers 'Microsoft.DocumentDB/databaseAccounts/sqlDatabases/co
     resource: {
       id: c.name
       partitionKey: { paths: [c.pk], kind: 'Hash' }
+      defaultTtl: c.?ttl
       indexingPolicy: c.name == 'messages' ? {
         indexingMode: 'consistent'
         includedPaths: [{ path: '/*' }]

@@ -1,5 +1,5 @@
 import { httpResource } from '@angular/common/http';
-import { Component, computed, effect, inject, input, linkedSignal, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, input, linkedSignal, signal, untracked, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ChatApi, Member, Room, api, errorText } from '../../core/api/chat.api';
@@ -9,10 +9,14 @@ import { ChatStore } from '../chat/chat.store';
 import { Composer } from '../chat/composer';
 import { MessageList } from '../chat/message-list';
 import { ReadMarker } from '../chat/read-marker';
+import { linksIn } from '../chat/links';
+import { avatarColor } from '../../shared/avatar';
+import { Logo } from '../../shared/logo';
 
 @Component({
   selector: 'app-room-page',
-  imports: [MessageList, Composer],
+  imports: [MessageList, Composer, Logo],
+  host: { '(document:keydown.escape)': 'closeOverlay()' },
   providers: [ChatStore, ReadMarker],
   templateUrl: './room-page.html',
   styleUrl: './room-page.scss',
@@ -37,6 +41,12 @@ export class RoomPage {
   });
   protected readonly joined = computed(() => this.store.isMember(this.roomId()));
   protected readonly panelOpen = signal(window.innerWidth > 900);
+  protected readonly color = avatarColor;
+  private readonly list = viewChild(MessageList);
+  /** Newest first, from the messages loaded so far. */
+  protected readonly links = computed(() =>
+    [...new Set([...this.messages.messages()].reverse().flatMap((m) => linksIn(m.text)))].slice(0, 8),
+  );
   protected readonly busy = signal(false);
   protected readonly error = linkedSignal<string, string | null>({ source: this.roomId, computation: () => null });
 
@@ -46,6 +56,15 @@ export class RoomPage {
       const roomId = this.joined() ? this.roomId() : null;
       untracked(() => this.messages.open(roomId));
     });
+  }
+
+  protected editLast() {
+    this.list()?.editLast();
+  }
+
+  /** Escape closes the information panel where it covers the messages. */
+  protected closeOverlay() {
+    if (window.innerWidth <= 900) this.panelOpen.set(false);
   }
 
   protected send(text: string) {

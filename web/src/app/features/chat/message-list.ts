@@ -1,5 +1,7 @@
 import { DatePipe } from '@angular/common';
-import { Component, ElementRef, afterRenderEffect, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, afterNextRender, afterRenderEffect, computed, inject, signal, viewChild } from '@angular/core';
+import { avatarColor } from '../../shared/avatar';
+import { LinkPreviews } from './link-previews';
 import { RoomsStore } from '../../core/api/rooms.store';
 import { ChatMessage, ChatStore } from './chat.store';
 import { toRows } from './grouping';
@@ -7,13 +9,16 @@ import { MarkdownPipe } from './markdown';
 
 @Component({
   selector: 'app-message-list',
-  imports: [DatePipe, MarkdownPipe],
+  imports: [DatePipe, MarkdownPipe, LinkPreviews],
   templateUrl: './message-list.html',
   styleUrl: './message-list.scss',
 })
 export class MessageList {
   protected readonly store = inject(ChatStore);
   private readonly rooms = inject(RoomsStore);
+  protected readonly color = avatarColor;
+  private readonly log = viewChild.required<ElementRef<HTMLElement>>('log');
+  private readonly draft = viewChild<ElementRef<HTMLTextAreaElement>>('draft');
   protected readonly me = computed(() => (this.rooms.me.hasValue() ? this.rooms.me.value().id : ''));
   /** The message being edited or awaiting delete confirmation. */
   protected readonly action = signal<{ id: string; kind: 'edit' | 'delete' } | null>(null);
@@ -26,6 +31,17 @@ export class MessageList {
   private lastId?: string;
 
   constructor() {
+    const destroyed = inject(DestroyRef);
+    // Content such as link previews can grow after rendering; stay with the newest message.
+    afterNextRender(() => {
+      if (typeof ResizeObserver === 'undefined') return;
+      const observer = new ResizeObserver(() => {
+        if (this.store.following()) this.jumpToLatest();
+      });
+      observer.observe(this.log().nativeElement);
+      destroyed.onDestroy(() => observer.disconnect());
+    });
+    afterRenderEffect(() => this.draft()?.nativeElement.focus());
     afterRenderEffect(() => {
       const messages = this.store.messages();
       const el = this.scroller().nativeElement;
@@ -43,6 +59,15 @@ export class MessageList {
       this.lastId = last?.id;
       this.measure();
     });
+  }
+
+  /** Opens the reader's newest message for editing. */
+  editLast() {
+    const last = this.store
+      .messages()
+      .filter((m) => m.userId === this.me() && !m.status && !m.deletedAt)
+      .at(-1);
+    if (last) this.start(last, 'edit');
   }
 
   protected start(message: ChatMessage, kind: 'edit' | 'delete') {

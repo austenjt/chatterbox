@@ -1,6 +1,6 @@
 # Chatterbox: Project Plan
 
-A community chat app modelled on the classic (2014–2017 era) gitter.im: a three-pane layout with a left room list, a central message stream, and a right-hand room info/member panel. The visual reference is [tylercrosse/gitter-clone](https://github.com/tylercrosse/gitter-clone), not the current Matrix-based Gitter. The product name is **Chatterbox**; no Gitter branding or assets are used.
+A community chat app with a three-pane layout: a left room list, a central message stream, and a right-hand room info/member panel. Its design notes are in [docs/design/](docs/design/README.md). The product name is **Chatterbox**, with its own branding.
 
 **Audience:** friends or a small group of known users.
 
@@ -18,33 +18,10 @@ A community chat app modelled on the classic (2014–2017 era) gitter.im: a thre
 | Hosting | Static Web Apps Free (Angular) + Functions Flex Consumption (called directly, with CORS) |
 | IaC / CI | Bicep + Azure Developer CLI (`azd`) + GitHub Actions |
 
-### Reference project and how it maps to Angular
-
-The reference, [tylercrosse/gitter-clone](https://github.com/tylercrosse/gitter-clone), is a React + Redux + Express + MongoDB + socket.io portfolio app. We reuse its **feature scope and look**, not its code or stack. Chatterbox is built in **Angular** end to end on the frontend.
-
-| Reference (React era) | Chatterbox (Angular / Azure) |
-|---|---|
-| React components + react-router | Angular standalone components + Angular Router (lazy routes) |
-| Redux + reselect (flat, normalized state) | Signals-based stores with `computed()` selectors; keep the same normalized, dictionary-by-id state shape |
-| Webpack 2 + Babel + Sass | Angular CLI (esbuild) + SCSS |
-| Express controllers + Mongoose models | Azure Functions HTTP triggers + `@azure/cosmos` repositories |
-| socket.io rooms | Azure SignalR Service groups (`room:{roomId}`) |
-| MongoDB | Cosmos DB serverless |
-| Jest + Enzyme + SuperTest | Vitest/Angular test runner + Testing Library, Vitest for API, Playwright E2E |
-| Markdown + syntax highlighting | `marked` + `highlight.js` + `DOMPurify` |
-| Messages grouped into bursts | Consecutive-message grouping in the message list component |
-| Create channels, load previous messages | Create-room dialog, cursor-paginated history with infinite scroll |
-
-Its stated major features (Markdown with highlighting, burst grouping, creating channels, loading history, real-time broadcast to a channel) are all covered by the MVP below. Its layout and styling details were not reviewed from source, so the Phase 0 screenshot capture is the source of truth for the visual design.
-
----
-
 ## 1. Goals and non-goals
 
 ### Goals (MVP)
-1. In messages: emoji and basic link previews.
-2. Classic look and feel: dark-teal left sidebar, white message pane, compact message rows, right-hand panel.
-3. Near-zero cost when idle (serverless everywhere).
+1. Near-zero cost when idle (serverless everywhere).
 
 ### Non-goals (post-MVP)
 Private rooms and DMs, threads, file uploads, Matrix federation, mobile apps, voice/video, moderation tooling beyond basics, full-text search across all history.
@@ -102,7 +79,7 @@ Database: `chatterbox`
 
 Only endpoints still to be built are listed. All routes are prefixed `/api`. Validation uses `zod`. Errors follow RFC 7807 (`application/problem+json`).
 
-No MVP endpoints remain. Link previews (Phase 5) and moderation and reporting (Phase 6) will add their own. Routes are prefixed `/api`, validation uses `zod`, and errors follow RFC 7807 (`application/problem+json`).
+No MVP endpoints remain. Moderation and reporting (Phase 6) will add their own. Routes are prefixed `/api`, validation uses `zod`, and errors follow RFC 7807 (`application/problem+json`).
 
 **SignalR events still to add (server to client):** `room.updated`, `presence.changed` (post-MVP).
 
@@ -117,16 +94,9 @@ No MVP endpoints remain. Link previews (Phase 5) and moderation and reporting (P
 ### Angular approach
 - Signals for state; plain services plus signals for streaming.
 - **Virtual scrolling** via `@angular/cdk/scrolling` for long histories.
-- Emoji shortcodes via a lightweight map or `emoji-mart`.
 - Route still to add: `/:community`.
-- Accessibility: keyboard navigation between panes, focus management on room switch, good contrast on the dark sidebar.
-- Styling: SCSS with design tokens as CSS custom properties. No heavy UI framework; Angular CDK for overlays, a11y, and virtual scroll.
-
-### Visual targets (classic look)
-- Left sidebar: dark teal/charcoal, community and room list, filter box at top, "Add room" at the bottom.
-- Center: compare header, message rows and composer with the reference.
-- Right panel: room topic, member avatars, links, "Leave room".
-- Capture reference screenshots into `docs/design/`, then record exact colors, spacing, and fonts as tokens.
+- Accessibility: keyboard navigation between panes, focus management on room switch, contrast checks in all five color schemes.
+- Styling: SCSS with design tokens as CSS custom properties (see [docs/design/](docs/design/README.md)). No heavy UI framework.
 
 ---
 
@@ -142,13 +112,7 @@ Each phase ends in something demoable and deployable.
 - Phase 4 exit check with two real accounts on the live site: badges appear, then clear when the room is read.
 - Edits and deletions made while disconnected are re-read only for the latest 50 loaded messages; older ones update on reload.
 - Message list virtualisation (`@angular/cdk/scrolling`), deferred from Phase 3: variable-height Markdown rows need care, and history is loaded 50 at a time.
-- Reference screenshots in `docs/design/` (needed for Phase 5).
-
-### Phase 5: Polish to match the classic look (about 3–5 days)
-- Pixel-level pass on tokens, typography, spacing, and the right-hand panel; empty states; skeleton loaders.
-- Emoji picker, link unfurling (server-side fetch with SSRF protection, cached in Cosmos), keyboard shortcuts (`Ctrl+K` room switcher, `Esc`, `↑` to edit last message).
-- Responsive layout (collapsible panes on narrow screens).
-- **Exit:** side-by-side visual comparison with the reference passes review.
+- Your review of the Phase 5 look: all five color schemes, wide and phone-sized screens.
 
 ### Phase 6: Hardening and launch (about 3–4 days)
 - Rate limiting, input validation audit, CSP headers via SWA config, dependency audit, basic report flow, per-room moderator role (delete others' messages, kick).
@@ -167,7 +131,7 @@ Each phase ends in something demoable and deployable.
 | API integration | Vitest + a dedicated test database in the serverless account | Repositories, pagination, change feed logic |
 | Frontend unit | Angular default test runner + Testing Library | Stores, pipes, components |
 | E2E | Playwright | Login stub, create room, two-context real-time chat, reconnect, unread badges |
-| Visual regression | Playwright screenshots | Main shell states, to protect the classic look |
+| Visual regression | Playwright screenshots | Main shell states in each color scheme |
 | Load | k6 or Azure Load Testing | Phase 6 |
 
 E2E in CI stubs the auth service and token verification in a test-only configuration that never exists in deployed environments.
@@ -215,7 +179,6 @@ SignalR is the main fixed production cost. Alternative: Azure Web PubSub (simila
 | SignalR free-tier limits in development | Use the Free SKU for dev only; document workarounds. |
 | Functions cold starts hurt send latency | Flex Consumption with always-ready instances = 1 in prod for messaging functions. |
 | Change feed lag delays unread counts | Acceptable (a few seconds; the feed is polled every 2 s, and a scaled-to-zero app may take longer); the send path doesn't depend on it. |
-| Reproducing the classic look | Collect reference screenshots up front and encode tokens early. |
 | Unread counting cost grows with room size (recounted per member on each change) | Fine for a small group; counts stop at 100. Revisit with incremental counters for large rooms. |
 
 ---

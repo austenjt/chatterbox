@@ -3,6 +3,7 @@ import { readBody } from '../lib/http';
 import * as messages from '../lib/messages';
 import { messageCreated, messageDeleted, messageUpdated, signalrOutput, unreadUpdated } from '../lib/realtime';
 import { ok, route } from '../lib/route';
+import { messagePreviews } from '../lib/previews';
 import * as unread from '../lib/unread';
 import { cosmosUserStore, upsertUser } from '../lib/users';
 
@@ -67,4 +68,8 @@ route(
     return ok(state);
   },
   { extraOutputs: [signalrOutput] },
+);
+
+route('linkPreviews', 'GET', 'rooms/{roomId}/messages/{id}/previews', async (req, p) =>
+  ok(await messagePreviews(store, p.userId, req.params.roomId, req.params.id)),
 );

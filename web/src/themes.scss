@@ -1,0 +1,116 @@
+/* Colour schemes. Components use only these tokens, so a scheme is one block here. */
+:root {
+  color-scheme: light;
+  --cb-bg: #fdfdfd;
+  --cb-surface: #f4f7f8;
+  --cb-text: #333;
+  --cb-muted: #66757b;
+  --cb-border: #e3e8ea;
+  --cb-input-border: #c8d1d4;
+  --cb-hover: #f1f4f5;
+  --cb-accent: #1f6f78;
+  --cb-on-accent: #fff;
+  --cb-link: #1f6f78;
+  --cb-header-bg: #fdfdfd;
+  --cb-header-text: #333;
+  --cb-sidebar-bg: #2b3a42;
+  --cb-sidebar-hover: #36505a;
+  --cb-sidebar-text: #dce6e8;
+  --cb-sidebar-strong: #fff;
+  --cb-sidebar-muted: #9db1b7;
+  --cb-sidebar-input: #1f2b31;
+  --cb-badge: #5d737b;
+  --cb-mention: #b8530f;
+  --cb-mention-bg: #fdf1e7;
+  --cb-notice-bg: #fff4d6;
+  --cb-danger: #b3261e;
+  --cb-code-bg: #fdf6e3;
+  --cb-code-border: #eee8d5;
+  --cb-code-comment: #7a8a8c;
+  --cb-code-keyword: #6b7a00;
+  --cb-code-string: #1d7f77;
+  --cb-code-number: #1c6fae;
+  --cb-code-title: #8a6800;
+}
+
+:root[data-theme='berry'] {
+  --cb-surface: #f6f5f4;
+  --cb-border: #eceae8;
+  --cb-hover: #f1f1f1;
+  --cb-accent: #a8244f;
+  --cb-link: #753a88;
+  --cb-header-bg: linear-gradient(to right, #753a88, #cc2b5e);
+  --cb-header-text: #fff;
+  --cb-sidebar-bg: #fff;
+  --cb-sidebar-hover: #f1f1f1;
+  --cb-sidebar-text: #54545a;
+  --cb-sidebar-strong: #1c1c1f;
+  --cb-sidebar-muted: #75757c;
+  --cb-sidebar-input: #f3f2f1;
+  --cb-badge: #75757c;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --cb-bg: #1b1e22;
+  --cb-surface: #22262b;
+  --cb-text: #dfe2e5;
+  --cb-muted: #98a1aa;
+  --cb-border: #31363d;
+  --cb-input-border: #474e57;
+  --cb-hover: #252a30;
+  --cb-accent: #3b6fd4;
+  --cb-link: #8ab4ff;
+  --cb-header-bg: #22262b;
+  --cb-header-text: #eef0f2;
+  --cb-sidebar-bg: #131518;
+  --cb-sidebar-hover: #262b31;
+  --cb-sidebar-text: #c6ccd2;
+  --cb-sidebar-strong: #fff;
+  --cb-sidebar-muted: #8b949d;
+  --cb-sidebar-input: #22262b;
+  --cb-badge: #56606b;
+  --cb-mention-bg: #3a2a1d;
+  --cb-notice-bg: #43381a;
+  --cb-danger: #ff8a80;
+  --cb-code-bg: #25282d;
+  --cb-code-border: #383d44;
+  --cb-code-comment: #8b949e;
+  --cb-code-keyword: #ff9d8f;
+  --cb-code-string: #9fdc8c;
+  --cb-code-number: #8ac6ff;
+  --cb-code-title: #e8c46c;
+}
+
+:root[data-theme='forest'] {
+  --cb-surface: #f3f6f0;
+  --cb-border: #e0e7da;
+  --cb-hover: #eef3ea;
+  --cb-accent: #3f6b35;
+  --cb-link: #3f6b35;
+  --cb-header-bg: linear-gradient(to right, #24462f, #4f7a3a);
+  --cb-header-text: #fff;
+  --cb-sidebar-bg: #1f3326;
+  --cb-sidebar-hover: #2e4a37;
+  --cb-sidebar-text: #dbe7da;
+  --cb-sidebar-muted: #9fb8a2;
+  --cb-sidebar-input: #16261c;
+  --cb-badge: #5a7a62;
+}
+
+:root[data-theme='sunset'] {
+  --cb-bg: #fffdfa;
+  --cb-surface: #fbf3ec;
+  --cb-border: #f0e2d6;
+  --cb-hover: #fbf1e8;
+  --cb-accent: #b04a1f;
+  --cb-link: #a8431a;
+  --cb-header-bg: linear-gradient(to right, #7a2d4d, #b4501f);
+  --cb-header-text: #fff;
+  --cb-sidebar-bg: #3b2330;
+  --cb-sidebar-hover: #57333f;
+  --cb-sidebar-text: #f2e0da;
+  --cb-sidebar-muted: #c6a5a6;
+  --cb-sidebar-input: #2c1923;
+  --cb-badge: #7f5a65;
+}

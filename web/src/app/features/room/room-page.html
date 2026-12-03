@@ -3,6 +3,7 @@
 } @else if (details.hasValue()) {
   <div class="main">
     <header class="pane-header">
+      <span class="avatar" aria-hidden="true" [style.background]="color(details.value().id)">{{ details.value().name.charAt(0).toUpperCase() }}</span>
       <h1>{{ details.value().communityId }}/{{ details.value().name }}</h1>
       <p>{{ details.value().topic }}</p>
       <button type="button" class="btn secondary" [attr.aria-expanded]="panelOpen()" (click)="panelOpen.set(!panelOpen())">Info</button>
@@ -16,7 +17,10 @@
       }
     } @else {
       <div class="pane-body empty">
-        @if (!store.loading()) { Join this room to read and send messages. }
+        @if (!store.loading()) {
+          <app-logo [size]="64" />
+          <p>Join this room to read and send messages.</p>
+        }
       </div>
     }
     <footer>
@@ -31,6 +35,7 @@
             [disabled]="!joined() || !store.me.hasValue()"
             [members]="others()"
             (mentioning)="members.reload()"
+            (editLast)="editLast()"
             (send)="send($event)"
           />
         }
@@ -39,15 +44,26 @@
   </div>
   @if (panelOpen()) {
     <aside aria-label="Room information">
+      <button type="button" class="close" aria-label="Close room information" (click)="panelOpen.set(false)">✕</button>
       <h2>Topic</h2>
       <p>{{ details.value().topic || 'No topic yet.' }}</p>
       <h2>Members ({{ details.value().memberCount }})</h2>
       <ul>
         @for (m of members.hasValue() ? members.value() : []; track m.id) {
           <li [title]="'@' + m.username">
-            <span class="avatar" aria-hidden="true">{{ m.displayName.charAt(0).toUpperCase() }}</span>
+            <span class="avatar" aria-hidden="true" [style.background]="color(m.id)">{{ m.displayName.charAt(0).toUpperCase() }}</span>
             {{ m.displayName }}
           </li>
+        } @empty {
+          @if (members.isLoading()) { <li><span class="skeleton" style="width: 70%"></span></li> }
+        }
+      </ul>
+      <h2>Recent links</h2>
+      <ul>
+        @for (link of links(); track link) {
+          <li><a [href]="link" target="_blank" rel="noopener noreferrer">{{ link }}</a></li>
+        } @empty {
+          <li class="none">No links in the loaded messages.</li>
         }
       </ul>
       @if (joined()) {
@@ -55,4 +71,8 @@
       }
     </aside>
   }
+} @else {
+  <div class="main" aria-label="Loading room">
+    <header class="pane-header"><span class="skeleton" style="width: 12rem"></span></header>
+  </div>
 }

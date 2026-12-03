@@ -1,12 +1,17 @@
-<nav aria-label="Rooms">
-  <a class="brand" routerLink="/home">Chatterbox</a>
+@if (menuOpen()) {
+  <button type="button" class="scrim" aria-label="Close room list" (click)="menuOpen.set(false)"></button>
+}
+<nav aria-label="Rooms" [class.open]="menuOpen()" (click)="navigated($event)">
+  <a class="brand" routerLink="/home"><app-logo />Chatterbox</a>
   <input type="search" placeholder="Filter rooms" aria-label="Filter rooms" (input)="filter.set($any($event.target).value)" />
   <a class="item" routerLink="/explore" routerLinkActive="active">Explore</a>
+  <button type="button" class="item" (click)="switcher().open()">Jump to room <kbd>{{ modifier }} K</kbd></button>
   <h2>Your rooms</h2>
   <ul>
     @for (room of visible(); track room.id) {
       <li>
         <a class="item room" [class.unread]="room.unreadCount" [routerLink]="roomLink(room)" routerLinkActive="active">
+          <span class="avatar" aria-hidden="true" [style.background]="color(room.id)">{{ room.name.charAt(0).toUpperCase() }}</span>
           <span class="label">{{ room.communityId }}/{{ room.name }}</span>
           @if (room.mentionCount) {
             <span class="badge mention" [attr.aria-label]="room.mentionCount + ' mentions'">{{ badge(room.mentionCount) }}</span>
@@ -17,15 +22,30 @@
       </li>
     } @empty {
       <li class="hint">
-        @if (store.loading()) { Loading… } @else if (store.failed()) { Could not load rooms. } @else { No rooms yet. }
+        @if (store.loading()) {
+          <span class="skeleton" style="width: 70%"></span><span class="skeleton" style="width: 50%"></span>
+          <span class="sr-only">Loading rooms</span>
+        } @else if (store.failed()) {
+          Could not load rooms.
+        } @else {
+          No rooms yet. Add one below, or explore.
+        }
       </li>
     }
   </ul>
   <button type="button" class="item add" (click)="dialog().open()">＋ Add room</button>
+  <div class="schemes"><app-theme-picker /></div>
   <div class="user">
     <span>{{ store.me.hasValue() ? store.me.value().displayName : '' }}</span>
     <button type="button" (click)="auth.signOut()">Sign out</button>
   </div>
 </nav>
-<section><router-outlet /></section>
+<section>
+  <button type="button" class="menu" [attr.aria-expanded]="menuOpen()" (click)="menuOpen.set(true)">
+    ☰ Rooms
+    @if (store.unreadTotal()) { <span class="badge">{{ badge(store.unreadTotal()) }}</span> }
+  </button>
+  <div class="page"><router-outlet /></div>
+</section>
 <app-create-room-dialog />
+<app-room-switcher />

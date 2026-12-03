@@ -4,7 +4,7 @@
       {{ store.loading() ? 'Loading…' : 'Load older messages' }}
     </button>
   }
-  <div role="log">
+  <div #log role="log">
     @for (row of rows(); track row.message.id) {
       @if (row.newDay) {
         <div class="day"><span>{{ row.message.createdAt | date: 'fullDate' }}</span></div>
@@ -15,7 +15,7 @@
         [class.mentioned]="row.message.mentions?.includes(me())"
       >
         @if (row.head) {
-          <span class="avatar" aria-hidden="true">{{ row.message.author.displayName.charAt(0).toUpperCase() }}</span>
+          <span class="avatar" aria-hidden="true" [style.background]="color(row.message.userId)">{{ row.message.author.displayName.charAt(0).toUpperCase() }}</span>
         } @else {
           <span></span>
         }
@@ -40,6 +40,9 @@
             <p class="tools">Enter saves, Escape cancels.</p>
           } @else {
             <div class="markdown" [innerHTML]="row.message.text | markdown"></div>
+            @if (!row.message.status) {
+              <app-link-previews [message]="row.message" />
+            }
             @if (row.message.editedAt) {
               <small class="edited">(edited)</small>
             }
@@ -68,7 +71,15 @@
         }
       </article>
     } @empty {
-      <p class="hint">{{ store.loading() ? 'Loading…' : store.error() ? '' : 'No messages yet. Say hello.' }}</p>
+      @if (store.loading()) {
+        <div class="ghosts" aria-label="Loading messages">
+          @for (width of ['60%', '85%', '40%']; track width) {
+            <span class="skeleton" [style.width]="width"></span>
+          }
+        </div>
+      } @else if (!store.error()) {
+        <p class="hint">No messages yet. Say hello 👋</p>
+      }
     }
   </div>
   @if (store.error()) {

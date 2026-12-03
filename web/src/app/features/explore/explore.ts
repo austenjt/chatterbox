@@ -22,19 +22,20 @@ import { RoomsStore } from '../../core/api/rooms.store';
               <small>{{ room.memberCount }} member(s){{ store.isMember(room.id) ? ' · joined' : '' }}</small>
             </li>
           } @empty {
-            <li>No rooms found.</li>
+            <li>No rooms found. Try another search, or add one from the room list.</li>
           }
         </ul>
       } @else {
-        <p>Loading…</p>
+        <span class="skeleton" style="width: 60%; margin-top: 1rem" aria-label="Loading rooms"></span>
       }
     </div>
   `,
   styles: `
     :host { display: flex; flex-direction: column; min-height: 0; }
-    ul { list-style: none; padding: 0; }
-    li { display: grid; padding: .75rem 0; border-bottom: 1px solid var(--cb-border); }
-    a { color: var(--cb-accent); font-weight: 600; }
+    .pane-body { flex: 1; background: var(--cb-surface); }
+    ul { list-style: none; padding: 0; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); }
+    li { display: grid; gap: .4rem; align-content: start; min-height: 130px; padding: 1rem; background: var(--cb-bg); border: 1px solid var(--cb-border); border-radius: 5px; }
+    a { color: var(--cb-link); font-weight: 600; font-size: 1.2rem; overflow-wrap: anywhere; }
     small { color: var(--cb-muted); }
   `,
 })
