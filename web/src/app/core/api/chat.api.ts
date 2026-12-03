@@ -20,7 +20,7 @@ export type RoomSettings = Partial<Pick<RoomDetails, 'isPublic' | 'acceptsMember
 /** Why someone who is not in the room cannot join it now, if they cannot. */
 export function joinRefusal(room: Room): string | null {
   if (room.acceptsMembers === false) return 'This room is not accepting new members.';
-  if (room.maxMembers && room.memberCount >= room.maxMembers) return `This room is full: it is limited to ${room.maxMembers} members.`;
+  if (room.maxMembers && room.memberCount >= room.maxMembers) return `This room is full: it is limited to ${room.maxMembers} ${room.maxMembers === 1 ? 'member' : 'members'}.`;
   return null;
 }
 export interface ReadState { roomId: string; unreadCount: number; mentionCount: number; lastReadMessageId?: string }

@@ -92,7 +92,7 @@ export async function findRoom(store: ChatStore, roomId: string): Promise<Room> 
 /** Why a person who is not in the room cannot join it now, if they cannot. */
 function refusal(room: Room) {
   if (room.acceptsMembers === false) return 'This room is not accepting new members';
-  if (room.maxMembers && room.memberCount >= room.maxMembers) return `This room is full: it is limited to ${room.maxMembers} members`;
+  if (room.maxMembers && room.memberCount >= room.maxMembers) return `This room is full: it is limited to ${room.maxMembers} ${room.maxMembers === 1 ? 'member' : 'members'}`;
   return undefined;
 }
 

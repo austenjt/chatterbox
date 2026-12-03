@@ -24,7 +24,7 @@ A community chat app with a three-pane layout: a left room list, a central messa
 1. Near-zero cost when idle (serverless everywhere).
 
 ### Non-goals (post-MVP)
-Invite-only rooms (a room that is not public is only unlisted) and DMs, threads, file uploads, Matrix federation, mobile apps, voice/video, moderation tooling beyond basics, full-text search across all history.
+Invitations (a room that is not public is unlisted, and its link is the invitation; communities are always public), DMs, threads, file uploads, Matrix federation, mobile apps, voice/video, moderation tooling beyond basics, full-text search across all history.
 
 ---
 
@@ -63,7 +63,7 @@ Database: `chatterbox`
 | Container | Partition key | Contents | Notes |
 |---|---|---|---|
 | `users` | `/id` | `{ id (Entra oid), username, displayName, avatarUrl, createdAt, lastSeenAt }` | Point reads by id. Username lookup via a small query (cross-partition is acceptable at this volume). |
-| `rooms` | `/communityId` | `{ id, communityId, name, slug, topic, isPublic, memberCount, createdBy, createdAt, lastMessageAt }` | Rooms of one community share a partition, so the sidebar and "browse community" queries are single-partition. |
+| `rooms` | `/communityId` | `{ id, communityId, name, slug, topic, isPublic, acceptsMembers, maxMembers, memberCount, createdBy, createdAt, lastMessageAt }` | Rooms of one community share a partition, so the sidebar and "browse community" queries are single-partition. |
 | `communities` | `/id` | `{ id, slug, name, avatarUrl, ownerId }` | Small and rarely written. |
 | `messages` | `/roomId` | `{ id (ULID), roomId, userId, text, mentions[], editedAt?, deleted?, createdAt }` | **ULID ids** sort chronologically; history is `ORDER BY c.id DESC` with `c.id < @cursor`. One partition per room is fine up to the 20 GB logical-partition limit. Revisit with a synthetic key `roomId_YYYYMM` for very hot rooms. |
 | `memberships` | `/userId` | `{ id: roomId, userId, roomId, role, lastReadMessageId, unreadCount, mentionCount, joinedAt }` | One query by `userId` gives the whole sidebar. Room-member lookup uses a cross-partition query now, or a `roomMembers` container later. |
@@ -110,7 +110,7 @@ Phases 0 to 6 are built. What is left:
 
 ### Checks that need people
 - Your review of the look: all five colour schemes, wide and phone-sized screens.
-- With two real accounts on the live site: a room that is not public is missing from the other person's Explore until they join from its link; the owner leaves a room and the other person is sent home with a notice; the owner changes a topic and the other person sees it without reloading; a second person joins a room and sees it in the sidebar; real-time chat across two browsers including a network drop; unread badges appear and clear; moderator appointment, removal, unblocking and reports.
+- With two real accounts on the live site: a room that is not public is missing from the other person's Explore until they join from its link; a full or closed room shows them why they cannot join; the owner leaves a room and the other person is sent home with a notice; the owner changes a topic and the other person sees it without reloading; a second person joins a room and sees it in the sidebar; real-time chat across two browsers including a network drop; unread badges appear and clear; moderator appointment, removal, unblocking and reports.
 
 ### Improvements
 - ESLint and lint-staged.
