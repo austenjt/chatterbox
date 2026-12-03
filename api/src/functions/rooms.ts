@@ -1,7 +1,7 @@
 import * as chat from '../lib/chat';
 import { cosmosChatStore as store } from '../lib/chat-cosmos';
 import { readBody } from '../lib/http';
-import { groupAction, roomUpdated, signalrOutput } from '../lib/realtime';
+import { groupAction, roomClosed, roomUpdated, signalrOutput } from '../lib/realtime';
 import { limits } from '../lib/rate-limit';
 import { ok, route } from '../lib/route';
 import { cosmosUserStore, upsertUser } from '../lib/users';
@@ -70,8 +70,14 @@ route(
   'POST',
   'rooms/{roomId}/leave',
   async (req, p, ctx) => {
-    await chat.leaveRoom(store, p.userId, req.params.roomId);
-    ctx.extraOutputs.set(signalrOutput, [groupAction('remove', p.userId, req.params.roomId)]);
+    const { roomId } = req.params;
+    const evicted = await chat.leaveRoom(store, p.userId, roomId);
+    ctx.extraOutputs.set(
+      signalrOutput,
+      evicted
+        ? evicted.flatMap((userId) => [groupAction('remove', userId, roomId), roomClosed(userId, roomId)])
+        : [groupAction('remove', p.userId, roomId)],
+    );
     return { status: 204 };
   },
   { extraOutputs: [signalrOutput], limit: limits.membership },

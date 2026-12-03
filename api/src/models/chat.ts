@@ -14,6 +14,7 @@ export interface Room {
   memberCount: number;
   createdBy: string;
   createdAt: string;
+  closed?: boolean; // being deleted: treated as gone
 }
 
 export interface Membership {

@@ -23,7 +23,7 @@ kbd { float: right; font: inherit; font-size: .75rem; color: var(--cb-sidebar-mu
 .user { display: flex; justify-content: space-between; gap: .5rem; padding: .6rem 1rem 0; border-top: 1px solid var(--cb-sidebar-hover); }
 .user button { background: none; border: 0; color: var(--cb-sidebar-muted); cursor: pointer; font: inherit; }
 .menu, .scrim { display: none; }
-app-create-room-dialog, app-room-switcher { position: absolute; }
+app-create-room-dialog, app-create-community-dialog, app-room-switcher { position: absolute; }
 router-outlet { display: none; }
 @media (max-width: 700px) {
   :host { grid-template-columns: minmax(0, 1fr); }

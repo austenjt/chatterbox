@@ -3,22 +3,12 @@
     <h2 id="create-room-title">Add a room</h2>
     <label class="field">
       Community
-      <select (change)="communityId.set($any($event.target).value)">
-        <option value="" [selected]="!communityId()">New community…</option>
-        @for (c of owned(); track c.id) {
+      <select (change)="choose($any($event.target).value)">
+        @for (c of store.owned(); track c.id) {
           <option [value]="c.id" [selected]="c.id === communityId()">{{ c.name }}</option>
         }
       </select>
     </label>
-    @if (!communityId()) {
-      <label class="field">
-        Community name
-        <input maxlength="40" [value]="communityName()" (input)="communityName.set($any($event.target).value)" />
-      </label>
-      @if (existing(); as community) {
-        <small>You already have {{ community.name }}. The room will be added to it.</small>
-      }
-    }
     <label class="field">
       Room name
       <input maxlength="40" [value]="roomName()" (input)="roomName.set($any($event.target).value)" />
@@ -28,7 +18,7 @@
       <input maxlength="200" [value]="topic()" (input)="topic.set($any($event.target).value)" />
     </label>
     @if (valid()) {
-      <small>Address: /{{ communitySlug() }}/{{ roomSlug() }}</small>
+      <small>Address: /{{ communityId() }}/{{ roomSlug() }}</small>
     }
     @if (error()) {
       <p class="error" role="alert">{{ error() }}</p>

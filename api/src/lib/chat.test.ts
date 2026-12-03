@@ -43,9 +43,39 @@ describe('communities and rooms', () => {
     await chat.joinRoom(store, 'bob', 'angular~core');
     expect((await chat.findRoom(store, 'angular~core')).memberCount).toBe(2);
     expect(await chat.myRooms(store, 'bob')).toHaveLength(1);
-    await chat.leaveRoom(store, 'bob', 'angular~core');
+    expect(await chat.leaveRoom(store, 'bob', 'angular~core')).toBeUndefined();
     await chat.leaveRoom(store, 'bob', 'angular~core');
     expect((await chat.findRoom(store, 'angular~core')).memberCount).toBe(1);
+  });
+
+  it('deletes the room and everyone’s membership when the owner leaves', async () => {
+    await chat.joinRoom(store, 'bob', 'angular~core');
+    await store.createMessage({ id: '1', roomId: 'angular~core', userId: 'bob', author: { username: 'bob', displayName: 'bob' }, text: 'hi', createdAt: '' });
+    await store.saveBan({ id: 'eve', roomId: 'angular~core', userId: 'eve', createdBy: 'ann', createdAt: '' });
+    expect((await chat.leaveRoom(store, 'ann', 'angular~core'))!.sort()).toEqual(['ann', 'bob']);
+    await expect(chat.findRoom(store, 'angular~core')).rejects.toMatchObject({ status: 404 });
+    await expect(chat.joinRoom(store, 'bob', 'angular~core')).rejects.toMatchObject({ status: 404 });
+    expect(await chat.myRooms(store, 'bob')).toEqual([]);
+    expect(await store.listMessages('angular~core', { limit: 10 })).toEqual([]);
+    expect(await store.listBans('angular~core')).toEqual([]);
+  });
+
+  it('deletes a community only with its last room', async () => {
+    await chat.createRoom(store, 'ann', { communityId: 'angular', slug: 'cli', name: 'cli', topic: '' });
+    await chat.leaveRoom(store, 'ann', 'angular~core');
+    expect(await store.getCommunity('angular')).toBeDefined();
+    await chat.leaveRoom(store, 'ann', 'angular~cli');
+    expect(await store.getCommunity('angular')).toBeUndefined();
+    // The address is free again, for anyone.
+    await expect(chat.createCommunity(store, 'bob', { slug: 'angular', name: 'Angular' })).resolves.toMatchObject({ ownerId: 'bob' });
+  });
+
+  it('starts empty when a deleted address is used again, even after a deletion that failed halfway', async () => {
+    await chat.joinRoom(store, 'bob', 'angular~core');
+    await store.markRoomClosed(await chat.findRoom(store, 'angular~core'));
+    expect(await chat.myRooms(store, 'bob')).toEqual([]);
+    await chat.createRoom(store, 'ann', { communityId: 'angular', slug: 'core', name: 'core', topic: '' });
+    expect(await chat.roomMembers(store, 'angular~core')).toMatchObject([{ id: 'ann', role: 'owner' }]);
   });
 
   it('never exposes member emails', async () => {

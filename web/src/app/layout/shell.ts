@@ -1,6 +1,6 @@
 import { Component, DestroyRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { Title } from '@angular/platform-browser';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { roomLink } from '../core/api/chat.api';
 import { RoomsStore } from '../core/api/rooms.store';
 import { AuthService } from '../core/auth/auth.service';
@@ -10,10 +10,11 @@ import { avatarColor } from '../shared/avatar';
 import { Logo } from '../shared/logo';
 import { RoomSwitcher, isSwitcherShortcut } from '../features/rooms/room-switcher';
 import { CreateRoomDialog } from '../features/rooms/create-room-dialog';
+import { CreateCommunityDialog } from '../features/rooms/create-community-dialog';
 
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, CreateRoomDialog, RoomSwitcher, ThemePicker, Logo],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, CreateRoomDialog, CreateCommunityDialog, RoomSwitcher, ThemePicker, Logo],
   providers: [RoomsStore, SignalRService],
   templateUrl: './shell.html',
   host: { '(document:keydown)': 'shortcut($event)' },
@@ -22,7 +23,9 @@ import { CreateRoomDialog } from '../features/rooms/create-room-dialog';
 export class Shell {
   protected readonly auth = inject(AuthService);
   protected readonly store = inject(RoomsStore);
-  protected readonly dialog = viewChild.required(CreateRoomDialog);
+  protected readonly roomDialog = viewChild.required(CreateRoomDialog);
+  protected readonly communityDialog = viewChild.required(CreateCommunityDialog);
+  private readonly router = inject(Router);
   protected readonly switcher = viewChild.required(RoomSwitcher);
   /** The room list drawer on narrow screens. */
   protected readonly menuOpen = signal(false);
@@ -47,6 +50,11 @@ export class Shell {
     effect(() => {
       if (this.store.me.hasValue()) realtime.start(this.store.me.value().id);
     });
+  }
+
+  /** Offers the community being looked at first. */
+  protected addRoom() {
+    this.roomDialog().open(this.router.url.split('/')[1]);
   }
 
   protected shortcut(event: KeyboardEvent) {

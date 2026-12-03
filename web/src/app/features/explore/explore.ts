@@ -22,7 +22,7 @@ import { RoomsStore } from '../../core/api/rooms.store';
               <small>{{ room.memberCount }} member(s){{ store.isMember(room.id) ? ' · joined' : '' }}</small>
             </li>
           } @empty {
-            <li>No rooms found. Try another search, or add one from the room list.</li>
+            <li>No rooms found. Try another search, or start a community from the room list.</li>
           }
         </ul>
       } @else {

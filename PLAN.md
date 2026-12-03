@@ -110,7 +110,7 @@ Phases 0 to 6 are built. What is left:
 
 ### Checks that need people
 - Your review of the look: all five colour schemes, wide and phone-sized screens.
-- With two real accounts on the live site: the owner changes a topic and the other person sees it without reloading; a second person joins a room and sees it in the sidebar; real-time chat across two browsers including a network drop; unread badges appear and clear; moderator appointment, removal, unblocking and reports.
+- With two real accounts on the live site: the owner leaves a room and the other person is sent home with a notice; the owner changes a topic and the other person sees it without reloading; a second person joins a room and sees it in the sidebar; real-time chat across two browsers including a network drop; unread badges appear and clear; moderator appointment, removal, unblocking and reports.
 
 ### Improvements
 - ESLint and lint-staged.
@@ -118,6 +118,7 @@ Phases 0 to 6 are built. What is left:
 - Message list virtualisation (`@angular/cdk/scrolling`): variable-height Markdown rows need care, and history is loaded 50 at a time.
 - Edits and deletions made while disconnected are re-read only for the latest 50 loaded messages; older ones update on reload.
 - Reports and the blocked list refresh when the room panel opens or you act in it, not live.
+- Deleting a very large room happens within one request; if it fails partway, the room stays hidden and creating it again clears the remains.
 - Longer database backup retention (see the runbook).
 
 ### Later, if the site grows a lot

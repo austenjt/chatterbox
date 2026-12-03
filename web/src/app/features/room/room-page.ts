@@ -54,6 +54,8 @@ export class RoomPage {
     [...new Set([...this.messages.messages()].reverse().flatMap((m) => linksIn(m.text)))].slice(0, 8),
   );
   protected readonly busy = signal(false);
+  /** The owner has asked to leave and not yet confirmed. */
+  protected readonly confirmingLeave = linkedSignal<string, boolean>({ source: this.roomId, computation: () => false });
   protected readonly error = linkedSignal<string, string | null>({ source: this.roomId, computation: () => null });
 
   constructor() {
@@ -61,6 +63,11 @@ export class RoomPage {
     this.realtime.membership$.pipe(takeUntilDestroyed()).subscribe(() => this.refresh());
     this.realtime.roomUpdated$.pipe(takeUntilDestroyed()).subscribe(({ roomId }) => {
       if (roomId === this.roomId()) this.details.reload();
+    });
+    this.realtime.roomClosed$.pipe(takeUntilDestroyed()).subscribe(({ roomId }) => {
+      if (roomId !== this.roomId()) return;
+      if (!this.isOwner()) this.store.notice.set(`${this.community()}/${this.room()} was deleted because its owner left.`);
+      void this.router.navigate(['/home']);
     });
     // A topic change may have been missed while disconnected.
     this.realtime.resync$.pipe(takeUntilDestroyed()).subscribe(() => this.details.reload());
@@ -97,6 +104,8 @@ export class RoomPage {
   protected leave() {
     return this.run(async () => {
       await firstValueFrom(this.chat.leave(this.roomId()));
+      // Leaving as the owner may have deleted the community, whether or not live updates arrive.
+      if (this.isOwner()) this.store.reloadCommunities();
       await this.router.navigate(['/home']);
     });
   }

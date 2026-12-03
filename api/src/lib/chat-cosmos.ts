@@ -49,7 +49,37 @@ async function remove(container: string, id: string, partitionKey: string) {
   }
 }
 
+/** Deletes what a query over `SELECT c.id ...` finds, a batch at a time until nothing is left. */
+async function removeAll<T extends { id: string }>(container: string, find: () => Promise<T[]>, partitionKey: (item: T) => string) {
+  const removed: T[] = [];
+  for (let batch = await find(); batch.length; batch = await find()) {
+    await Promise.all(batch.map((item) => remove(container, item.id, partitionKey(item))));
+    removed.push(...batch);
+  }
+  return removed;
+}
+
 export const cosmosChatStore: ChatStore = {
+  async markRoomClosed(room) {
+    await c('rooms').item(room.id, room.communityId).patch([{ op: 'set', path: '/closed', value: true }]);
+  },
+  async purgeRoom(roomId) {
+    for (const container of ['messages', 'bans', 'reports']) {
+      await removeAll(container, () => query<{ id: string }>(container, { query: 'SELECT TOP 50 c.id FROM c' }, roomId), () => roomId);
+    }
+    // Last, so that the members are still known if anything above fails.
+    const members = await removeAll(
+      'memberships',
+      () =>
+        query<{ id: string; userId: string }>('memberships', {
+          query: 'SELECT TOP 50 c.id, c.userId FROM c WHERE c.roomId = @roomId',
+          parameters: [{ name: '@roomId', value: roomId }],
+        }),
+      (m) => m.userId,
+    );
+    return [...new Set(members.map((m) => m.userId))];
+  },
+  deleteRoom: (room) => remove('rooms', room.id, room.communityId),
   getBan: (roomId, userId) => read<Ban>('bans', userId, roomId),
   listBans: (roomId) => query<Ban>('bans', { query: 'SELECT TOP 200 * FROM c' }, roomId),
   async saveBan(ban) {
@@ -64,12 +94,13 @@ export const cosmosChatStore: ChatStore = {
   getCommunity: (id) => read<Community>('communities', id, id),
   listCommunities: () => query<Community>('communities', { query: 'SELECT TOP 100 * FROM c' }),
   createCommunity: (community) => create('communities', community),
+  deleteCommunity: (id) => remove('communities', id, id),
   getRoom: (communityId, roomId) => read<Room>('rooms', roomId, communityId),
   searchRooms: (q, communityId) =>
     query<Room>(
       'rooms',
       {
-        query: 'SELECT TOP 50 * FROM c WHERE @q = "" OR CONTAINS(c.name, @q, true) OR CONTAINS(c.id, @q, true)',
+        query: 'SELECT TOP 50 * FROM c WHERE NOT IS_DEFINED(c.closed) AND (@q = "" OR CONTAINS(c.name, @q, true) OR CONTAINS(c.id, @q, true))',
         parameters: [{ name: '@q', value: q }],
       },
       communityId,

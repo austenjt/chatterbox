@@ -9,11 +9,16 @@ export interface ChatStore {
   listCommunities(): Promise<Community[]>;
   /** Resolves false when the id is already taken. */
   createCommunity(c: Community): Promise<boolean>;
+  deleteCommunity(id: string): Promise<void>;
   getRoom(communityId: string, roomId: string): Promise<Room | undefined>;
   searchRooms(q: string, communityId?: string): Promise<Room[]>;
   createRoom(r: Room): Promise<boolean>;
   setRoomTopic(room: Room, topic: string): Promise<void>;
   addMemberCount(room: Room, delta: number): Promise<void>;
+  markRoomClosed(room: Room): Promise<void>;
+  /** Deletes everything kept for a room except the room itself, and resolves who was in it. */
+  purgeRoom(roomId: string): Promise<string[]>;
+  deleteRoom(room: Room): Promise<void>;
   getMembership(userId: string, roomId: string): Promise<Membership | undefined>;
   listMemberships(userId: string): Promise<Membership[]>;
   listRoomMemberships(roomId: string): Promise<Membership[]>;
@@ -68,14 +73,14 @@ export const roomSearch = z.object({ q: z.string().max(50).default(''), communit
 export async function findRoom(store: ChatStore, roomId: string): Promise<Room> {
   const match = /^([a-z0-9-]{1,40})~[a-z0-9-]{1,40}$/.exec(roomId);
   const room = match ? await store.getRoom(match[1], roomId) : undefined;
-  if (!room) throw new HttpError(404, 'Room not found');
+  if (!room || room.closed) throw new HttpError(404, 'Room not found');
   return room;
 }
 
 export async function joinRoom(store: ChatStore, userId: string, roomId: string) {
   const room = await findRoom(store, roomId);
   if (await store.getBan(roomId, userId)) throw new HttpError(403, 'You were removed from this room');
-  // Whoever created the room owns it, also after leaving and coming back.
+  // Whoever created the room owns it.
   const role: Membership['role'] = room.createdBy === userId ? 'owner' : 'member';
   const now = Date.now();
   const added = await store.createMembership({
@@ -89,9 +94,22 @@ export async function joinRoom(store: ChatStore, userId: string, roomId: string)
   if (added) await store.addMemberCount(room, 1);
 }
 
-export async function leaveRoom(store: ChatStore, userId: string, roomId: string) {
+/** When the owner leaves, the room is deleted: resolves everyone who was in it. Otherwise resolves nothing. */
+export async function leaveRoom(store: ChatStore, userId: string, roomId: string): Promise<string[] | undefined> {
   const room = await findRoom(store, roomId);
+  if (room.createdBy === userId && (await store.getMembership(userId, roomId))) return closeRoom(store, room);
   if (await store.deleteMembership(userId, roomId)) await store.addMemberCount(room, -1);
+  return undefined;
+}
+
+async function closeRoom(store: ChatStore, room: Room) {
+  // Closed first, so nobody can join or write while its contents are being deleted.
+  await store.markRoomClosed(room);
+  const members = await store.purgeRoom(room.id);
+  await store.deleteRoom(room);
+  // A community goes with its last room.
+  if (!(await store.searchRooms('', room.communityId)).length) await store.deleteCommunity(room.communityId);
+  return members;
 }
 
 export async function createRoom(store: ChatStore, userId: string, input: z.output<typeof newRoom>) {
@@ -108,7 +126,15 @@ export async function createRoom(store: ChatStore, userId: string, input: z.outp
     createdBy: userId,
     createdAt: new Date().toISOString(),
   };
-  if (!(await store.createRoom(room))) throw new HttpError(409, 'That room address is taken');
+  if (!(await store.createRoom(room))) {
+    // A deletion that failed halfway leaves a closed room behind, which may be replaced.
+    const old = await store.getRoom(community.id, room.id);
+    if (!old?.closed) throw new HttpError(409, 'That room address is taken');
+    await store.deleteRoom(old);
+    if (!(await store.createRoom(room))) throw new HttpError(409, 'That room address is taken');
+  }
+  // Nothing from an earlier room at this address may carry over.
+  await store.purgeRoom(room.id);
   await joinRoom(store, userId, room.id);
   return { ...room, memberCount: 1 };
 }
@@ -133,7 +159,7 @@ export async function myRooms(store: ChatStore, userId: string) {
   const rooms = await Promise.all(
     memberships.map(async (m) => {
       const room = await store.getRoom(m.roomId.split('~')[0], m.roomId);
-      return room && { ...room, role: m.role, unreadCount: m.unreadCount ?? 0, mentionCount: m.mentionCount ?? 0, lastReadMessageId: m.lastReadMessageId };
+      return room && !room.closed && { ...room, role: m.role, unreadCount: m.unreadCount ?? 0, mentionCount: m.mentionCount ?? 0, lastReadMessageId: m.lastReadMessageId };
     }),
   );
   return rooms.filter((r) => !!r).sort((a, b) => a.id.localeCompare(b.id));

@@ -1,0 +1,21 @@
+<dialog #dialog aria-labelledby="create-community-title">
+  <form (submit)="submit($event)">
+    <h2 id="create-community-title">Add a community</h2>
+    <label class="field">
+      Community name
+      <input maxlength="40" [value]="name()" (input)="name.set($any($event.target).value)" />
+    </label>
+    @if (existing(); as community) {
+      <small>You already have {{ community.name }}. Use “Add room” to add rooms to it.</small>
+    } @else if (valid()) {
+      <small>Address: /{{ slug() }}. You will be its owner.</small>
+    }
+    @if (error()) {
+      <p class="error" role="alert">{{ error() }}</p>
+    }
+    <div class="actions">
+      <button type="button" class="btn secondary" (click)="close()">Cancel</button>
+      <button type="submit" class="btn" [disabled]="!valid() || busy()">Create community</button>
+    </div>
+  </form>
+</dialog>

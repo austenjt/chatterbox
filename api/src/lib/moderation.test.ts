@@ -41,12 +41,8 @@ describe('moderation', () => {
     await chat.joinRoom(store, 'bob', room);
   });
 
-  it('protects the owner, even after leaving, and restores the role on return', async () => {
+  it('protects the owner from removal', async () => {
     await expect(mod.kick(store, 'mo', room, 'ann')).rejects.toMatchObject({ status: 403 });
-    await chat.leaveRoom(store, 'ann', room);
-    await expect(mod.kick(store, 'mo', room, 'ann')).rejects.toMatchObject({ status: 403 });
-    await chat.joinRoom(store, 'ann', room);
-    expect((await store.getMembership('ann', room))?.role).toBe('owner');
   });
 
   it('shows reports to moderators without the reporter, once per person, until handled', async () => {

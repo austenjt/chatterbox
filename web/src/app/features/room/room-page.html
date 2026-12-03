@@ -72,7 +72,17 @@
         }
       </ul>
       @if (joined()) {
-        <button type="button" class="btn secondary" [disabled]="busy()" (click)="leave()">Leave room</button>
+        @if (confirmingLeave()) {
+          <div class="confirm" role="alertdialog" aria-label="Confirm leaving">
+            <p>You own this room. Leaving removes everyone and permanently deletes the room and its messages. If it is the community’s last room, the community is deleted too.</p>
+            <button type="button" class="btn" [disabled]="busy()" (click)="leave()">Leave and delete</button>
+            <button type="button" class="btn secondary" [disabled]="busy()" (click)="confirmingLeave.set(false)">Stay</button>
+          </div>
+        } @else {
+          <button type="button" class="btn secondary" [disabled]="busy()" (click)="isOwner() ? confirmingLeave.set(true) : leave()">
+            Leave room
+          </button>
+        }
       }
     </aside>
   }

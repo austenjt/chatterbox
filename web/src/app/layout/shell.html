@@ -28,12 +28,17 @@
         } @else if (store.failed()) {
           Could not load rooms.
         } @else {
-          No rooms yet. Add one below, or explore.
+          No rooms yet. Add a community below, or explore.
         }
       </li>
     }
   </ul>
-  <button type="button" class="item add" (click)="dialog().open()">＋ Add room</button>
+  <div class="add">
+    @if (store.owned().length) {
+      <button type="button" class="item" (click)="addRoom()">＋ Add room</button>
+    }
+    <button type="button" class="item" (click)="communityDialog().open()">＋ Add community</button>
+  </div>
   <div class="schemes"><app-theme-picker /></div>
   <div class="user">
     <span>{{ store.me.hasValue() ? store.me.value().displayName : '' }}</span>
@@ -48,4 +53,5 @@
   <div class="page"><router-outlet /></div>
 </section>
 <app-create-room-dialog />
+<app-create-community-dialog (created)="roomDialog().open($event.id)" />
 <app-room-switcher />

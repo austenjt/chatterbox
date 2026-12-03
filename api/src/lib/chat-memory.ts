@@ -31,10 +31,21 @@ export function memoryChatStore(users: User[] = []): ChatStore {
       return { unread: Math.min(found.length, 100), mentions: Math.min(found.filter((m) => m.mentions?.includes(userId)).length, 100) };
     },
     getCommunity: async (id) => communities.get(id),
+    markRoomClosed: async (r) => void (rooms.get(r.id)!.closed = true),
+    purgeRoom: async (roomId) => {
+      const members = [...memberships.values()].filter((x) => x.roomId === roomId).map((x) => x.userId);
+      for (const map of [memberships, messages, bans, reports] as Map<string, { roomId: string }>[]) {
+        for (const [k, v] of map) if (v.roomId === roomId) map.delete(k);
+      }
+      return members;
+    },
+    deleteRoom: async (r) => void rooms.delete(r.id),
     listCommunities: async () => [...communities.values()],
     createCommunity: async (c) => add(communities, c.id, c),
+    deleteCommunity: async (id) => void communities.delete(id),
     getRoom: async (_c, id) => rooms.get(id),
-    searchRooms: async (q) => [...rooms.values()].filter((r) => r.name.includes(q)),
+    searchRooms: async (q, communityId) =>
+      [...rooms.values()].filter((r) => !r.closed && r.name.includes(q) && (!communityId || r.communityId === communityId)),
     createRoom: async (r) => add(rooms, r.id, { ...r }),
     setRoomTopic: async (r, topic) => void (rooms.get(r.id)!.topic = topic),
     addMemberCount: async (r, d) => void (rooms.get(r.id)!.memberCount += d),

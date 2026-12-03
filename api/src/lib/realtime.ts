@@ -35,6 +35,9 @@ export const messageCreated = toRoom('message.created');
 export const messageUpdated = toRoom('message.updated');
 export const messageDeleted = toRoom('message.deleted');
 
+/** Tells one user that a room they were in has been deleted. */
+export const roomClosed = (userId: string, roomId: string) => ({ target: 'room.closed', userId, arguments: [{ roomId }] });
+
 /** Sent to every connection of one user. */
 export const unreadUpdated = (userId: string, state: ReadState) => ({ target: 'unread.updated', userId, arguments: [state] });
 
