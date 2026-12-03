@@ -50,6 +50,15 @@ describe('RoomSettingsPanel', () => {
     expect(element.querySelector('[role=alert]')!.textContent).toContain('Enter a number');
   });
 
+  it('keeps a half-typed limit when someone joins', () => {
+    const { fixture, input } = render();
+    input('#max-members').value = '7';
+    input('#max-members').dispatchEvent(new Event('input'));
+    fixture.componentRef.setInput('room', { ...room, memberCount: 3 });
+    fixture.detectChanges();
+    expect(input('#max-members').value).toBe('7');
+  });
+
   it('explains why a room cannot be joined', () => {
     expect(joinRefusal(room)).toBeNull();
     expect(joinRefusal({ ...room, acceptsMembers: false })).toContain('not accepting');

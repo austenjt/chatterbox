@@ -1,9 +1,11 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
-import { ChatApi, Community } from '../../core/api/chat.api';
+import { ChatApi, Community, api } from '../../core/api/chat.api';
 import { RoomsStore } from '../../core/api/rooms.store';
 import { CreateCommunityDialog } from './create-community-dialog';
 import { CreateRoomDialog } from './create-room-dialog';
@@ -15,10 +17,11 @@ describe('adding communities and rooms', () => {
     const chat = {
       createCommunity: vi.fn(() => of(community('new-one'))),
       createRoom: vi.fn(() => of({ communityId: 'b', slug: 'two' })),
+      deleteCommunity: vi.fn(() => of(undefined)),
     };
-    const store = { owned: signal(owned), reload: vi.fn(), addCommunity: vi.fn() };
+    const store = { owned: signal(owned), reload: vi.fn(), addCommunity: vi.fn(), reloadCommunities: vi.fn() };
     TestBed.configureTestingModule({
-      providers: [provideRouter([{ path: '**', children: [] }]), { provide: ChatApi, useValue: chat }, { provide: RoomsStore, useValue: store }],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([{ path: '**', children: [] }]), { provide: ChatApi, useValue: chat }, { provide: RoomsStore, useValue: store }],
     });
     HTMLDialogElement.prototype.showModal ??= () => {};
     HTMLDialogElement.prototype.close ??= () => {};
@@ -42,6 +45,33 @@ describe('adding communities and rooms', () => {
     fixture.detectChanges();
     fixture.componentInstance.open('explore');
     expect(fixture.componentInstance['communityId']()).toBe('a');
+  });
+
+  it('offers to delete a community only when it has no rooms, after a confirmation', async () => {
+    const { chat, store } = setup([community('a')]);
+    const fixture = TestBed.createComponent(CreateRoomDialog);
+    const element = fixture.nativeElement as HTMLElement;
+    const button = (text: string) => [...element.querySelectorAll('button')].find((b) => b.textContent!.trim() === text);
+    fixture.detectChanges();
+    const list = async (rooms: unknown[]) => {
+      fixture.componentInstance.open('a');
+      fixture.detectChanges();
+      TestBed.inject(HttpTestingController).expectOne(`${api('/rooms')}?communityId=a`).flush(rooms);
+      await new Promise((r) => setTimeout(r));
+      fixture.detectChanges();
+    };
+    await list([{ id: 'a~b' }]);
+    expect(button('Delete community')).toBeUndefined();
+    fixture.componentInstance.close();
+    fixture.detectChanges();
+    await list([]);
+    button('Delete community')!.click();
+    fixture.detectChanges();
+    expect(chat.deleteCommunity).not.toHaveBeenCalled();
+    button('Delete')!.click();
+    await new Promise((r) => setTimeout(r));
+    expect(chat.deleteCommunity).toHaveBeenCalledWith('a');
+    expect(store.reloadCommunities).toHaveBeenCalled();
   });
 
   it('creates a community and announces it', async () => {

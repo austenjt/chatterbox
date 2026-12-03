@@ -128,6 +128,15 @@ describe('communities and rooms', () => {
     await expect(chat.createCommunity(store, 'bob', { slug: 'angular', name: 'Angular' })).resolves.toMatchObject({ ownerId: 'bob' });
   });
 
+  it('lets only its owner delete a community, and only once it has no rooms', async () => {
+    await chat.createCommunity(store, 'ann', { slug: 'empty', name: 'Empty' });
+    await expect(chat.deleteCommunity(store, 'bob', 'empty')).rejects.toMatchObject({ status: 403 });
+    await expect(chat.deleteCommunity(store, 'ann', 'angular')).rejects.toMatchObject({ status: 409 });
+    await chat.deleteCommunity(store, 'ann', 'empty');
+    expect(await store.getCommunity('empty')).toBeUndefined();
+    await expect(chat.deleteCommunity(store, 'ann', 'empty')).rejects.toMatchObject({ status: 404 });
+  });
+
   it('starts empty when a deleted address is used again, even after a deletion that failed halfway', async () => {
     await chat.joinRoom(store, 'bob', 'angular~core');
     await store.markRoomClosed(await chat.findRoom(store, 'angular~core'));

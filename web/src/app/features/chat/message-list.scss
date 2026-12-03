@@ -15,6 +15,7 @@ strong { font-weight: 600; opacity: .8; }
 time { margin-left: auto; color: var(--cb-muted); font-size: .8rem; }
 .tools, .gone, .edited { margin: .1rem 0; font-size: .75rem; color: var(--cb-muted); }
 .gone { font-size: .9rem; font-style: italic; }
+.edit-tools { display: flex; flex-wrap: wrap; gap: .6rem; }
 .day { display: flex; align-items: center; gap: .75rem; margin: .75rem 1.5rem 0; color: var(--cb-muted); font-size: .75rem; }
 .day::before, .day::after { content: ''; flex: 1; border-top: 1px solid var(--cb-border); }
 .hint { padding: 0 1.5rem; color: var(--cb-muted); }

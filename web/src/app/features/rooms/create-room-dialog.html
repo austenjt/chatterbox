@@ -1,4 +1,4 @@
-<dialog #dialog aria-labelledby="create-room-title">
+<dialog #dialog aria-labelledby="create-room-title" (close)="closed()">
   <form (submit)="submit($event)">
     <h2 id="create-room-title">Add a room</h2>
     <label class="field">
@@ -19,6 +19,17 @@
     </label>
     @if (valid()) {
       <small>Address: /{{ communityId() }}/{{ roomSlug() }}</small>
+    }
+    @if (empty()) {
+      @if (confirmingDelete()) {
+        <small>
+          Delete this community and free its address?
+          <button type="button" class="link" [disabled]="busy()" (click)="deleteCommunity()">Delete</button>
+          <button type="button" class="link" (click)="confirmingDelete.set(false)">Keep</button>
+        </small>
+      } @else {
+        <small>This community has no rooms yet. <button type="button" class="link" (click)="confirmingDelete.set(true)">Delete community</button></small>
+      }
     }
     @if (error()) {
       <p class="error" role="alert">{{ error() }}</p>

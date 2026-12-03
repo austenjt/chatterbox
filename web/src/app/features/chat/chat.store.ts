@@ -102,7 +102,7 @@ export class ChatStore {
     const generation = this.generation;
     this.syncing = true;
     try {
-      const recent = this.messages().filter((m) => !m.status).at(-REFRESH_COUNT)?.id;
+      const recent = this.messages().filter((m) => !m.status).slice(-REFRESH_COUNT)[0]?.id;
       const from = recent && recent < this.syncedId ? recent : this.syncedId;
       let after = encodeTime(Math.max(0, decodeTime(from) - OVERLAP_MS), 10) + '0'.repeat(16);
       for (let pages = 0; ; pages++) {

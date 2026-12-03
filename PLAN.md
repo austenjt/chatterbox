@@ -110,7 +110,25 @@ Phases 0 to 6 are built. What is left:
 
 ### Checks that need people
 - Your review of the look: all five colour schemes, wide and phone-sized screens.
+- On a real phone: Return starts a new line and the Send button sends.
+- Signed out, open a room link, sign in or sign up, and land in that room.
 - With two real accounts on the live site: a room that is not public is missing from the other person's Explore until they join from its link; a full or closed room shows them why they cannot join; the owner leaves a room and the other person is sent home with a notice; the owner changes a topic and the other person sees it without reloading; a second person joins a room and sees it in the sidebar; real-time chat across two browsers including a network drop; unread badges appear and clear; moderator appointment, removal, unblocking and reports.
+
+### Known bugs (review of 2026-12-02)
+- Rooms over 200 members: the member list is cut off, and some people get no mentions or unread counts.
+- A removed person gets no explanation.
+- Role changes show live only to the person changed.
+- Moderators are offered Delete on messages they may not delete.
+- A message that failed to send cannot be discarded.
+- Marking a room read has no rate limit.
+- Explore stops at 50 rooms and the community list at 100, with no paging.
+- A community's address (`/community`) is shown when creating it but is not a page.
+
+### Ideas, not yet chosen
+- A "Copy invite link" button; confirmation before leaving a room you could not rejoin; ownership transfer; deleting and renaming a room on purpose.
+- Site admin tools; approval for sign-ups; changing a display name.
+- Mention notifications, kept drafts, a badge for open reports, replies and reactions, search, sorting rooms by activity, who is online.
+- Faster first load (an always-ready instance, which costs money); a higher create limit with the wait in minutes; a separate budget for local development.
 
 ### Improvements
 - ESLint and lint-staged.

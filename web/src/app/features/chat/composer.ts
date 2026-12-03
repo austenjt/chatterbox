@@ -1,5 +1,6 @@
 import { Component, ElementRef, computed, input, linkedSignal, output, signal, viewChild } from '@angular/core';
 import { Member } from '../../core/api/chat.api';
+import { touchOnly } from '../../shared/touch';
 import { EmojiPicker } from './emoji-picker';
 import { mentionAt, suggest } from './mention';
 
@@ -41,14 +42,18 @@ const MAX_BYTES = 4096;
       (keydown)="key($event)"
     ></textarea>
     <app-emoji-picker [disabled]="disabled()" (picked)="insert($event)" />
+    <button type="button" class="btn send" [disabled]="!sendable()" (mousedown)="$event.preventDefault()" (click)="submit()">Send</button>
     </div>
     <p [class.over]="tooLong()">
-      @if (tooLong()) { Message is over 4 KB. } @else { Markdown and :emoji: codes work. Enter sends, Shift+Enter adds a line, ↑ edits your last message. }
+      @if (tooLong()) { Message is over 4 KB. }
+      @else if (touch) { Markdown and :emoji: codes work. }
+      @else { Markdown and :emoji: codes work. Enter sends, Shift+Enter adds a line, ↑ edits your last message. }
     </p>
   `,
   styles: `
     :host { display: block; position: relative; }
     .row { display: flex; gap: .5rem; align-items: flex-start; }
+    .send { align-self: stretch; }
     textarea { display: block; flex: 1; min-width: 0; resize: vertical; max-height: 40vh; padding: .55rem .7rem; font: inherit; border: 1px solid var(--cb-input-border); border-radius: 4px; background: var(--cb-bg); color: inherit; }
     p { margin: .25rem 0 0; font-size: .75rem; color: var(--cb-muted); }
     .over { color: var(--cb-danger); }
@@ -67,8 +72,10 @@ export class Composer {
   /** The reader started a mention: a good moment to refresh the member list. */
   readonly mentioning = output<void>();
 
+  protected readonly touch = touchOnly();
   protected readonly text = signal('');
   protected readonly tooLong = computed(() => new TextEncoder().encode(this.text()).length > MAX_BYTES);
+  protected readonly sendable = computed(() => !this.disabled() && !this.tooLong() && !!this.text().trim());
   protected readonly mention = signal<ReturnType<typeof mentionAt>>(null);
   protected readonly suggestions = computed(() => {
     const at = this.mention();
@@ -129,9 +136,13 @@ export class Composer {
       this.editLast.emit();
       return;
     }
-    if (event.key !== 'Enter' || event.shiftKey) return;
+    if (event.key !== 'Enter' || event.shiftKey || this.touch) return;
     event.preventDefault();
-    if (this.disabled() || this.tooLong() || !this.text().trim()) return;
+    this.submit();
+  }
+
+  protected submit() {
+    if (!this.sendable()) return;
     this.send.emit(this.text());
     this.text.set('');
     this.box().nativeElement.value = '';

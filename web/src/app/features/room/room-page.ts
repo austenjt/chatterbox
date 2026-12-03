@@ -64,15 +64,20 @@ export class RoomPage {
     inject(ReadMarker);
     this.realtime.membership$.pipe(takeUntilDestroyed()).subscribe(() => this.refresh());
     this.realtime.roomUpdated$.pipe(takeUntilDestroyed()).subscribe(({ roomId }) => {
-      if (roomId === this.roomId()) this.details.reload();
+      if (roomId !== this.roomId()) return;
+      this.details.reload();
+      this.members.reload();
     });
     this.realtime.roomClosed$.pipe(takeUntilDestroyed()).subscribe(({ roomId }) => {
       if (roomId !== this.roomId()) return;
       if (!this.isOwner()) this.store.notice.set(`${this.community()}/${this.room()} was deleted because its owner left.`);
       void this.router.navigate(['/home']);
     });
-    // A topic change may have been missed while disconnected.
-    this.realtime.resync$.pipe(takeUntilDestroyed()).subscribe(() => this.details.reload());
+    // A change to the room or its members may have been missed while disconnected.
+    this.realtime.resync$.pipe(takeUntilDestroyed()).subscribe(() => {
+      this.details.reload();
+      this.members.reload();
+    });
     effect(() => {
       const roomId = this.joined() ? this.roomId() : null;
       untracked(() => this.messages.open(roomId));

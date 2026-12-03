@@ -80,6 +80,15 @@ export async function createCommunity(store: ChatStore, userId: string, input: z
   return community;
 }
 
+/** For a community left without rooms; otherwise it goes with its last room. */
+export async function deleteCommunity(store: ChatStore, userId: string, communityId: string) {
+  const community = await store.getCommunity(communityId);
+  if (!community) throw new HttpError(404, 'Community not found');
+  if (community.ownerId !== userId) throw new HttpError(403, 'Only the community owner can delete it');
+  if ((await store.listRooms(communityId)).length) throw new HttpError(409, 'That community still has rooms');
+  await store.deleteCommunity(communityId);
+}
+
 export const roomSearch = z.object({ q: z.string().max(50).default(''), communityId: slug.optional() });
 
 export async function findRoom(store: ChatStore, roomId: string): Promise<Room> {

@@ -97,3 +97,16 @@ describe('ChatStore edits', () => {
     expect(store.messages().map((m) => m.text)).toEqual(['edited']);
   });
 });
+
+describe('ChatStore after a disconnect', () => {
+  it.each([5, 49, 60])('re-reads up to 50 loaded messages when %i are loaded', async (count) => {
+    const start = Date.now() - 3_600_000;
+    const loaded = Array.from({ length: count }, (_, i) => message(`m${i}`, ulid(start + i * 30_000)));
+    const { chat, realtime } = setup(loaded);
+    await settle();
+    realtime.resync$.next();
+    await settle();
+    const { after } = (chat.history.mock.calls.at(-1) as unknown as [string, { after: string }])[1];
+    expect(loaded.filter((m) => m.id > after)).toHaveLength(Math.min(count, 50));
+  });
+});

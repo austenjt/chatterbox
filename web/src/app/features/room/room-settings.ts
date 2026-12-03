@@ -49,8 +49,11 @@ export class RoomSettingsPanel {
 
   private readonly chat = inject(ChatApi);
   protected readonly busy = signal(false);
-  /** The limit as typed; follows the room when it changes. */
-  protected readonly limit = linkedSignal(() => String(this.room().maxMembers ?? ''));
+  /** The limit as typed; follows the saved limit when that changes, not every update to the room. */
+  protected readonly limit = linkedSignal({
+    source: () => `${this.room().id}:${this.room().maxMembers ?? ''}`,
+    computation: (saved) => saved.slice(saved.indexOf(':') + 1),
+  });
   protected readonly error = linkedSignal<string, string | null>({ source: () => this.room().id, computation: () => null });
 
   protected async toggle(setting: 'isPublic' | 'acceptsMembers', event: Event) {

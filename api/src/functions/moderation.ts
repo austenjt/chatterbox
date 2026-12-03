@@ -2,7 +2,7 @@ import { cosmosChatStore as store } from '../lib/chat-cosmos';
 import { readBody } from '../lib/http';
 import * as moderation from '../lib/moderation';
 import { limits } from '../lib/rate-limit';
-import { groupAction, membershipChanged, signalrOutput } from '../lib/realtime';
+import { groupAction, membershipChanged, roomUpdated, signalrOutput } from '../lib/realtime';
 import { ok, route } from '../lib/route';
 
 const done = { status: 204 };
@@ -27,7 +27,7 @@ route(
   async (req, p, ctx) => {
     const { roomId, userId } = req.params;
     await moderation.kick(store, p.userId, roomId, userId);
-    ctx.extraOutputs.set(signalrOutput, [groupAction('remove', userId, roomId), membershipChanged(userId, roomId)]);
+    ctx.extraOutputs.set(signalrOutput, [groupAction('remove', userId, roomId), membershipChanged(userId, roomId), roomUpdated(roomId)]);
     return done;
   },
   { extraOutputs: [signalrOutput], limit: limits.moderate },

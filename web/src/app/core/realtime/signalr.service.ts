@@ -21,7 +21,7 @@ export class SignalRService {
   readonly unread$ = new Subject<ReadState>();
   /** The signed-in user was removed from a room or given another role in it. */
   readonly membership$ = new Subject<{ roomId: string }>();
-  /** A room's details, such as its topic, changed. */
+  /** A room's details, such as its topic, or its members changed. */
   readonly roomUpdated$ = new Subject<{ roomId: string }>();
   /** A room the signed-in user was in has been deleted. */
   readonly roomClosed$ = new Subject<{ roomId: string }>();

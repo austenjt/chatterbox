@@ -37,7 +37,13 @@
               (keydown.enter)="save($event, row.message, draft.value)"
               (keydown.escape)="action.set(null)"
             ></textarea>
-            <p class="tools">Enter saves, Escape cancels.</p>
+            <p class="tools edit-tools">
+              <button type="button" class="link" [disabled]="saving()" (click)="save($event, row.message, draft.value)">Save</button>
+              <button type="button" class="link" (click)="action.set(null)">Cancel</button>
+              @if (!touch) {
+                <span>Enter saves, Escape cancels.</span>
+              }
+            </p>
           } @else {
             <div class="markdown" [innerHTML]="row.message.text | markdown"></div>
             @if (!row.message.status) {

@@ -1,6 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, ElementRef, afterNextRender, afterRenderEffect, computed, inject, signal, viewChild } from '@angular/core';
 import { avatarColor } from '../../shared/avatar';
+import { touchOnly } from '../../shared/touch';
 import { LinkPreviews } from './link-previews';
 import { ChatApi, errorText } from '../../core/api/chat.api';
 import { RoomsStore } from '../../core/api/rooms.store';
@@ -20,6 +21,7 @@ export class MessageList {
   private readonly rooms = inject(RoomsStore);
   private readonly chat = inject(ChatApi);
   protected readonly color = avatarColor;
+  protected readonly touch = touchOnly();
   private readonly log = viewChild.required<ElementRef<HTMLElement>>('log');
   private readonly draft = viewChild<ElementRef<HTMLElement>>('draft');
   protected readonly me = computed(() => (this.rooms.me.hasValue() ? this.rooms.me.value().id : ''));
@@ -88,7 +90,8 @@ export class MessageList {
 
   protected async save(event: Event, message: ChatMessage, text: string) {
     const key = event as KeyboardEvent;
-    if (key.shiftKey || key.isComposing) return;
+    // From the keyboard, not the Save button: leave new lines alone.
+    if (event.type === 'keydown' && (key.shiftKey || key.isComposing || this.touch)) return;
     event.preventDefault();
     if (!text.trim()) return this.start(message, 'delete');
     await this.finish(this.store.edit(message, text));

@@ -18,6 +18,17 @@ route(
   { limit: limits.create },
 );
 
+route(
+  'deleteCommunity',
+  'DELETE',
+  'communities/{communityId}',
+  async (req, p) => {
+    await chat.deleteCommunity(store, p.userId, req.params.communityId);
+    return { status: 204 };
+  },
+  { limit: limits.change },
+);
+
 route('searchRooms', 'GET', 'rooms', async (req, p) =>
   ok(await chat.findRooms(store, p.userId, chat.roomSearch.parse(Object.fromEntries(req.query)))),
 );
@@ -58,7 +69,7 @@ route(
   async (req, p, ctx) => {
     await upsertUser(p, cosmosUserStore);
     await chat.joinRoom(store, p.userId, req.params.roomId);
-    ctx.extraOutputs.set(signalrOutput, [groupAction('add', p.userId, req.params.roomId)]);
+    ctx.extraOutputs.set(signalrOutput, [groupAction('add', p.userId, req.params.roomId), roomUpdated(req.params.roomId)]);
     return { status: 204 };
   },
   { extraOutputs: [signalrOutput], limit: limits.membership },
@@ -75,7 +86,7 @@ route(
       signalrOutput,
       evicted
         ? evicted.flatMap((userId) => [groupAction('remove', userId, roomId), roomClosed(userId, roomId)])
-        : [groupAction('remove', p.userId, roomId)],
+        : [groupAction('remove', p.userId, roomId), roomUpdated(roomId)],
     );
     return { status: 204 };
   },

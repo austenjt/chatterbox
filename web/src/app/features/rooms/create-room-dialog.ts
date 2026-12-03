@@ -1,7 +1,8 @@
-import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import { httpResource } from '@angular/common/http';
+import { Component, ElementRef, computed, inject, linkedSignal, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { ChatApi, errorText, roomLink } from '../../core/api/chat.api';
+import { ChatApi, Room, api, errorText, roomLink } from '../../core/api/chat.api';
 import { RoomsStore } from '../../core/api/rooms.store';
 import { toSlug } from './slug';
 
@@ -30,11 +31,22 @@ export class CreateRoomDialog {
   protected readonly roomSlug = computed(() => toSlug(this.roomName()));
   protected readonly valid = computed(() => !!this.communityId() && this.roomSlug().length >= 2);
 
+  private readonly showing = signal(false);
+  /** The owner is in all their rooms, so none listed means the community has none. */
+  private readonly rooms = httpResource<Room[]>(() =>
+    this.showing() && this.communityId() ? { url: api('/rooms'), params: { communityId: this.communityId() } } : undefined,
+  );
+  protected readonly empty = computed(() => this.rooms.hasValue() && !this.rooms.value().length);
+  /** The owner has asked to delete the community and not yet confirmed. */
+  protected readonly confirmingDelete = linkedSignal<string, boolean>({ source: this.communityId, computation: () => false });
+
   open(communityId = '') {
     this.chosen.set(communityId);
     this.error.set(null);
     this.roomName.set('');
     this.topic.set('');
+    this.confirmingDelete.set(false);
+    this.showing.set(true);
     this.dialog().nativeElement.showModal();
   }
 
@@ -44,6 +56,27 @@ export class CreateRoomDialog {
 
   close() {
     this.dialog().nativeElement.close();
+    this.closed();
+  }
+
+  /** Also reached when Escape closes the dialog. */
+  protected closed() {
+    this.showing.set(false);
+  }
+
+  protected async deleteCommunity() {
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.error.set(null);
+    try {
+      await firstValueFrom(this.chat.deleteCommunity(this.communityId()), { defaultValue: undefined });
+      this.store.reloadCommunities();
+      this.close();
+    } catch (err) {
+      this.error.set(errorText(err));
+    } finally {
+      this.busy.set(false);
+    }
   }
 
   async submit(event: Event) {

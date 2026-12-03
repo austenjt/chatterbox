@@ -59,6 +59,9 @@ export class ChatApi {
   createCommunity(body: { slug: string; name: string }) {
     return this.http.post<Community>(api('/communities'), body);
   }
+  deleteCommunity(communityId: string) {
+    return this.http.delete<void>(api(`/communities/${communityId}`));
+  }
   createRoom(body: { communityId: string; slug: string; name: string; topic: string }) {
     return this.http.post<Room>(api('/rooms'), body);
   }
