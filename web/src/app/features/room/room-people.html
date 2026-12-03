@@ -1,0 +1,64 @@
+@if (error()) {
+  <p class="error" role="alert">{{ error() }}</p>
+}
+@if (moderates() && reports.hasValue() && reports.value().length) {
+  <h2>Reports ({{ reports.value().length }})</h2>
+  <ul>
+    @for (r of reports.value(); track r.id) {
+      <li class="report">
+        <strong>{{ r.author.displayName }}</strong>
+        <q>{{ r.text }}</q>
+        <span>Reason: {{ r.reason }}</span>
+        <span class="tools">
+          <button type="button" class="link" [disabled]="busy()" (click)="deleteReported(r)">Delete message</button>
+          <button type="button" class="link" [disabled]="busy()" (click)="dismiss(r)">Dismiss</button>
+        </span>
+      </li>
+    }
+  </ul>
+}
+<h2>Members ({{ count() }})</h2>
+<ul>
+  @for (m of members(); track m.id) {
+    <li [title]="'@' + m.username">
+      <span class="avatar" aria-hidden="true" [style.background]="color(m.id)">{{ m.displayName.charAt(0).toUpperCase() }}</span>
+      <span class="who">
+        {{ m.displayName }}
+        @if (m.role !== 'member') {
+          <small>{{ m.role }}</small>
+        }
+        @if (removing() === m.id) {
+          <span class="tools">
+            Remove and block?
+            <button type="button" class="link" [disabled]="busy()" (click)="kick(m)">Remove</button>
+            <button type="button" class="link" (click)="removing.set(null)">Keep</button>
+          </span>
+        } @else if (canRemove(m)) {
+          <span class="tools">
+            @if (myRole() === 'owner') {
+              <button type="button" class="link" [disabled]="busy()" (click)="toggleModerator(m)">
+                {{ m.role === 'moderator' ? 'Remove as moderator' : 'Make moderator' }}
+              </button>
+            }
+            <button type="button" class="link" (click)="removing.set(m.id)">Remove</button>
+          </span>
+        }
+      </span>
+    </li>
+  } @empty {
+    @if (loading()) {
+      <li><span class="skeleton" style="width: 70%"></span></li>
+    }
+  }
+</ul>
+@if (moderates() && blocked.hasValue() && blocked.value().length) {
+  <h2>Blocked</h2>
+  <ul>
+    @for (p of blocked.value(); track p.id) {
+      <li>
+        <span class="who">{{ p.displayName }}</span>
+        <button type="button" class="link" [disabled]="busy()" (click)="unblock(p)">Unblock</button>
+      </li>
+    }
+  </ul>
+}

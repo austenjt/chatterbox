@@ -17,6 +17,7 @@ dialog::backdrop { background: #0008; }
 .pane-header .btn { margin-left: auto; background: transparent; color: inherit; border-color: currentColor; }
 .pane-body { padding: 1.25rem; overflow: auto; }
 .error { color: var(--cb-danger); }
+.link { background: none; border: 0; padding: 0; font: inherit; color: var(--cb-link); cursor: pointer; text-decoration: underline; }
 .avatar { display: grid; place-content: center; flex: none; width: 32px; height: 32px; border-radius: 4px; color: #fff; font-size: .9rem; font-weight: 600; }
 .skeleton { display: block; height: .8rem; border-radius: 4px; background: currentColor; opacity: .12; animation: pulse 1.2s ease-in-out infinite alternate; }
 @keyframes pulse { to { opacity: .28; } }

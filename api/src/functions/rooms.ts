@@ -2,6 +2,7 @@ import * as chat from '../lib/chat';
 import { cosmosChatStore as store } from '../lib/chat-cosmos';
 import { readBody } from '../lib/http';
 import { groupAction, signalrOutput } from '../lib/realtime';
+import { limits } from '../lib/rate-limit';
 import { ok, route } from '../lib/route';
 import { cosmosUserStore, upsertUser } from '../lib/users';
 
@@ -9,13 +10,18 @@ route('myRooms', 'GET', 'me/rooms', async (_req, p) => ok(await chat.myRooms(sto
 
 route('listCommunities', 'GET', 'communities', async () => ok(await store.listCommunities()));
 
-route('createCommunity', 'POST', 'communities', async (req, p) =>
-  ok(await chat.createCommunity(store, p.userId, await readBody(req, chat.newCommunity)), 201),
+route(
+  'createCommunity',
+  'POST',
+  'communities',
+  async (req, p) => ok(await chat.createCommunity(store, p.userId, await readBody(req, chat.newCommunity)), 201),
+  { limit: limits.create },
 );
 
-route('searchRooms', 'GET', 'rooms', async (req) =>
-  ok(await store.searchRooms((req.query.get('q') ?? '').slice(0, 50), req.query.get('communityId') ?? undefined)),
-);
+route('searchRooms', 'GET', 'rooms', async (req) => {
+  const { q, communityId } = chat.roomSearch.parse(Object.fromEntries(req.query));
+  return ok(await store.searchRooms(q, communityId));
+});
 
 route(
   'createRoom',
@@ -28,7 +34,7 @@ route(
     ctx.extraOutputs.set(signalrOutput, [groupAction('add', p.userId, room.id)]);
     return ok(room, 201);
   },
-  { extraOutputs: [signalrOutput] },
+  { extraOutputs: [signalrOutput], limit: limits.create },
 );
 
 route('getRoom', 'GET', 'rooms/{roomId}', async (req) => ok(await chat.findRoom(store, req.params.roomId)));
@@ -43,7 +49,7 @@ route(
     ctx.extraOutputs.set(signalrOutput, [groupAction('add', p.userId, req.params.roomId)]);
     return { status: 204 };
   },
-  { extraOutputs: [signalrOutput] },
+  { extraOutputs: [signalrOutput], limit: limits.membership },
 );
 
 route(
@@ -55,7 +61,7 @@ route(
     ctx.extraOutputs.set(signalrOutput, [groupAction('remove', p.userId, req.params.roomId)]);
     return { status: 204 };
   },
-  { extraOutputs: [signalrOutput] },
+  { extraOutputs: [signalrOutput], limit: limits.membership },
 );
 
 route('roomMembers', 'GET', 'rooms/{roomId}/members', async (req) =>

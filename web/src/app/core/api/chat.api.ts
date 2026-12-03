@@ -5,8 +5,11 @@ import { environment } from '../../../environments/environment';
 export interface Community { id: string; name: string; ownerId: string }
 export interface Room { id: string; communityId: string; slug: string; name: string; topic: string; memberCount: number }
 export interface ReadState { roomId: string; unreadCount: number; mentionCount: number; lastReadMessageId?: string }
-export type MyRoom = Room & Omit<ReadState, 'roomId'>;
-export interface Member { id: string; username: string; displayName: string; role: 'owner' | 'member' }
+export type Role = 'owner' | 'moderator' | 'member';
+export type MyRoom = Room & Omit<ReadState, 'roomId'> & { role?: Role };
+export interface Member { id: string; username: string; displayName: string; role: Role }
+export interface BlockedPerson { id: string; displayName: string }
+export interface Report { id: string; messageId: string; author: { displayName: string }; text: string; reason: string; createdAt: string }
 export interface Me { id: string; username: string; displayName: string }
 export interface Message {
   id: string;
@@ -57,6 +60,21 @@ export class ChatApi {
   }
   remove(roomId: string, id: string) {
     return this.http.delete<Message>(api(`/rooms/${roomId}/messages/${id}`));
+  }
+  setRole(roomId: string, userId: string, role: 'moderator' | 'member') {
+    return this.http.put<void>(api(`/rooms/${roomId}/members/${userId}/role`), { role });
+  }
+  kick(roomId: string, userId: string) {
+    return this.http.delete<void>(api(`/rooms/${roomId}/members/${userId}`));
+  }
+  unblock(roomId: string, userId: string) {
+    return this.http.delete<void>(api(`/rooms/${roomId}/bans/${userId}`));
+  }
+  report(roomId: string, messageId: string, reason: string) {
+    return this.http.post<void>(api(`/rooms/${roomId}/messages/${messageId}/report`), { reason });
+  }
+  dismissReport(roomId: string, reportId: string) {
+    return this.http.delete<void>(api(`/rooms/${roomId}/reports/${reportId}`));
   }
   markRead(roomId: string, messageId: string) {
     return this.http.post<ReadState>(api(`/rooms/${roomId}/read`), { messageId });

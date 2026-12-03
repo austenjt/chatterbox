@@ -1,10 +1,10 @@
-# Chatterbox: Project Plan
+# ChatterBox: Project Plan
 
-A community chat app with a three-pane layout: a left room list, a central message stream, and a right-hand room info/member panel. Its design notes are in [docs/design/](docs/design/README.md). The product name is **Chatterbox**, with its own branding.
+A community chat app with a three-pane layout: a left room list, a central message stream, and a right-hand room info/member panel. Its design notes are in [docs/design/](docs/design/README.md). The product name is **ChatterBox**, with its own branding.
 
 **Audience:** friends or a small group of known users.
 
-**Status (2026-12-02):** live at https://chatterbox.im. Finished work has been removed from this plan; see [README.md](README.md) for how to run and deploy what exists.
+**Status (2026-12-02):** in production at https://chatterbox.im; operations are in the [runbook](docs/runbook.md). Finished work has been removed from this plan; see [README.md](README.md) for how to run and deploy what exists.
 
 **Stack**
 
@@ -68,6 +68,10 @@ Database: `chatterbox`
 | `messages` | `/roomId` | `{ id (ULID), roomId, userId, text, mentions[], editedAt?, deleted?, createdAt }` | **ULID ids** sort chronologically; history is `ORDER BY c.id DESC` with `c.id < @cursor`. One partition per room is fine up to the 20 GB logical-partition limit. Revisit with a synthetic key `roomId_YYYYMM` for very hot rooms. |
 | `memberships` | `/userId` | `{ id: roomId, userId, roomId, role, lastReadMessageId, unreadCount, mentionCount, joinedAt }` | One query by `userId` gives the whole sidebar. Room-member lookup uses a cross-partition query now, or a `roomMembers` container later. |
 | `leases` | `/id` | Change feed processor state | Required by the Cosmos trigger. |
+| `previews` | `/id` | Cached link previews | Items expire by TTL. |
+| `limits` | `/id` | Per-user rate-limit counters | Items expire by TTL. |
+| `bans` | `/roomId` | People removed from a room | Block rejoining until unblocked. |
+| `reports` | `/roomId` | Open message reports | Removed when handled or the message is deleted. |
 
 **Indexing policy:** exclude `/text/?` from indexing on `messages` to cut write RU. Keep `/roomId`, `/createdAt`, `/userId`. Add a composite index `(roomId ASC, id DESC)` if query plans show it helping.
 
@@ -79,13 +83,13 @@ Database: `chatterbox`
 
 Only endpoints still to be built are listed. All routes are prefixed `/api`. Validation uses `zod`. Errors follow RFC 7807 (`application/problem+json`).
 
-No MVP endpoints remain. Moderation and reporting (Phase 6) will add their own. Routes are prefixed `/api`, validation uses `zod`, and errors follow RFC 7807 (`application/problem+json`).
+No MVP endpoints remain. Routes are prefixed `/api`, validation uses `zod`, and errors follow RFC 7807 (`application/problem+json`).
 
 **SignalR events still to add (server to client):** `room.updated`, `presence.changed` (post-MVP).
 
 **Functions still to add:** (later) a timer trigger for housekeeping.
 
-**Cross-cutting:** per-user rate limiting, a message size limit (4 KB), output sanitisation (DOMPurify on the client), and structured logging to Application Insights with an operation id per request.
+**Cross-cutting rules for new routes:** a per-user rate limit on anything that writes, validated input, and no unsanitised HTML.
 
 ---
 
@@ -102,24 +106,23 @@ No MVP endpoints remain. Moderation and reporting (Phase 6) will add their own. 
 
 ## 6. Implementation phases
 
-Each phase ends in something demoable and deployable.
+Phases 0 to 6 are built. What is left:
 
-### Left over from earlier phases
+### Checks that need people
+- Your review of the look: all five colour schemes, wide and phone-sized screens.
+- With two real accounts on the live site: a second person joins a room and sees it in the sidebar; real-time chat across two browsers including a network drop; unread badges appear and clear; moderator appointment, removal, unblocking and reports.
+
+### Improvements
 - ESLint and lint-staged.
 - Automatic deployment from GitHub (CI only builds and tests today).
-- Phase 2 exit check: a second account joins a room and sees it in the sidebar.
-- Phase 3 exit check with two different accounts in two browsers, including a real network drop (so far tested with two tabs of one account and a stopped connection).
-- Phase 4 exit check with two real accounts on the live site: badges appear, then clear when the room is read.
+- Message list virtualisation (`@angular/cdk/scrolling`): variable-height Markdown rows need care, and history is loaded 50 at a time.
 - Edits and deletions made while disconnected are re-read only for the latest 50 loaded messages; older ones update on reload.
-- Message list virtualisation (`@angular/cdk/scrolling`), deferred from Phase 3: variable-height Markdown rows need care, and history is loaded 50 at a time.
-- Your review of the Phase 5 look: all five color schemes, wide and phone-sized screens.
+- Reports and the blocked list refresh when the room panel opens or you act in it, not live.
+- Longer database backup retention (see the runbook).
 
-### Phase 6: Hardening and launch (about 3–4 days)
-- Rate limiting, input validation audit, CSP headers via SWA config, dependency audit, basic report flow, per-room moderator role (delete others' messages, kick).
-- Observability: Application Insights dashboards and alerts (5xx rate, RU consumption, SignalR connections); budget alert in Cost Management.
-- Load test with Azure Load Testing or k6 (original target: 500 concurrent connections, 50 msgs/s; likely far more than a friends-sized group needs, so confirm first); tune indexing from measured RU charges.
-- Separate production environment and a runbook in `docs/`.
-- **Exit:** production deployment with monitoring and a documented rollback.
+### Later, if the site grows a lot
+- A separate development environment.
+- A large load test (500 connections), after moving SignalR off the Free tier.
 
 ---
 
@@ -132,30 +135,26 @@ Each phase ends in something demoable and deployable.
 | Frontend unit | Angular default test runner + Testing Library | Stores, pipes, components |
 | E2E | Playwright | Login stub, create room, two-context real-time chat, reconnect, unread badges |
 | Visual regression | Playwright screenshots | Main shell states in each color scheme |
-| Load | k6 or Azure Load Testing | Phase 6 |
+| Load | Small in-browser run (results in the runbook); k6 or Azure Load Testing if the site grows | 15 live connections |
 
 E2E in CI stubs the auth service and token verification in a test-only configuration that never exists in deployed environments.
 
 ---
 
-## 8. CI/CD and environments
+## 8. CI and environment
 
-- **Environments:** `dev` (auto-deploy from `main`), `prod` (manual approval). PR previews use SWA staging slots (frontend only; API points at `dev`).
-- **Pipeline:** lint, test, build (`web` and `api`), `azd provision` on infra changes, `azd deploy`. GitHub-to-Azure uses OIDC federated credentials, with no stored secrets.
-- **Config:** app settings come from Bicep outputs; secrets live in Key Vault and are referenced from app settings.
+- **One environment:** production. A development environment waits until the site is much larger.
+- **Pipeline:** GitHub Actions builds and tests; deployment is by the scripts in the [runbook](docs/runbook.md). Automating it should use OIDC federated credentials, with no stored secrets.
 
 ---
 
-## 9. Security checklist
-- Authorisation checks on every room operation (membership to read or send; ownership for edit/delete).
-- Output sanitisation (DOMPurify), strict CSP, `rel="noopener noreferrer"` on links.
-- SSRF-safe link unfurling (block private IP ranges, size and time limits).
-- Message and room name length limits; spam throttling post-MVP.
+## 9. Security: still to do
 - User deletion path (anonymise messages, delete user and memberships).
+- Clear the remaining advisories in development-only tools when fixes appear.
 
 ---
 
-## 10. Cost expectations (dev and low-traffic prod, approximate)
+## 10. Cost expectations (low traffic, approximate; budget alert at $10 a month)
 
 | Service | Plan | Est. monthly |
 |---|---|---|
@@ -176,7 +175,7 @@ SignalR is the main fixed production cost. Alternative: Azure Web PubSub (simila
 |---|---|
 | Cosmos serverless 5,000 RU/s burst limit, single region | Keep queries single-partition; monitor 429s; move to autoscale provisioned throughput if load demands (data model unchanged). |
 | Hot rooms exceeding the 20 GB logical-partition limit | Synthetic partition key `roomId_YYYYMM`, or archive old messages. Not an MVP concern. |
-| SignalR free-tier limits in development | Use the Free SKU for dev only; document workarounds. |
+| SignalR free-tier limits (20 connections) | An alert fires above 16; move to Standard if outgrown. |
 | Functions cold starts hurt send latency | Flex Consumption with always-ready instances = 1 in prod for messaging functions. |
 | Change feed lag delays unread counts | Acceptable (a few seconds; the feed is polled every 2 s, and a scaled-to-zero app may take longer); the send path doesn't depend on it. |
 | Unread counting cost grows with room size (recounted per member on each change) | Fine for a small group; counts stop at 100. Revisit with incremental counters for large rooms. |

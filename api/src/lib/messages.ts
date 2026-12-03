@@ -1,9 +1,10 @@
 import { decodeTime, monotonicFactory } from 'ulid';
 import { z } from 'zod';
-import { Message, MessagePage } from '../models/chat';
+import { Membership, Message, MessagePage } from '../models/chat';
 import { ChatStore, requireMember } from './chat';
 import { HttpError } from './http';
 import { resolveMentions } from './mentions';
+import { requireAuthority } from './roles';
 
 const MAX_BYTES = 4096;
 const MAX_CLOCK_SKEW_MS = 5 * 60_000;
@@ -79,19 +80,20 @@ export async function messageHistory(
   return { messages: (after ? page : page.reverse()).map(publicMessage), hasMore: found.length > limit };
 }
 
-/** Applies a change to the caller's own message, retrying if someone else wrote it meanwhile. */
-async function changeOwn(
+/** Applies a change to a message the caller is allowed to touch, retrying if someone else wrote it meanwhile. */
+async function changeMessage(
   store: ChatStore,
   userId: string,
   roomId: string,
   id: string,
+  allow: (m: Message, caller: Membership) => Promise<void>,
   change: (m: Message) => Promise<Message | undefined>,
 ): Promise<Message> {
-  await requireMember(store, userId, roomId);
+  const caller = await requireMember(store, userId, roomId);
   for (let attempt = 0; attempt < 3; attempt++) {
     const message = ulid.safeParse(id).success ? await store.getMessage(roomId, id) : undefined;
     if (!message) throw new HttpError(404, 'Message not found');
-    if (message.userId !== userId) throw new HttpError(403, 'You can only change your own messages');
+    await allow(message, caller);
     const changed = await change(message);
     if (!changed) return publicMessage(message);
     if (await store.replaceMessage(changed)) return publicMessage(changed);
@@ -100,7 +102,10 @@ async function changeOwn(
 }
 
 export function editMessage(store: ChatStore, userId: string, roomId: string, id: string, input: { text: string }, now = Date.now()) {
-  return changeOwn(store, userId, roomId, id, async (m) => {
+  const own = async (m: Message) => {
+    if (m.userId !== userId) throw new HttpError(403, 'You can only edit your own messages');
+  };
+  return changeMessage(store, userId, roomId, id, own, async (m) => {
     if (m.deletedAt) throw new HttpError(409, 'That message was deleted');
     const next = input.text.trimEnd();
     if (next === m.text) return undefined;
@@ -108,9 +113,19 @@ export function editMessage(store: ChatStore, userId: string, roomId: string, id
   });
 }
 
-/** Soft delete: the row stays so history and cursors are unaffected, but its content goes. */
-export function deleteMessage(store: ChatStore, userId: string, roomId: string, id: string, now = Date.now()) {
-  return changeOwn(store, userId, roomId, id, async (m) =>
+/**
+ * Soft delete: the row stays so history and cursors are unaffected, but its content goes.
+ * Authors delete their own; owners and moderators can delete other people's.
+ */
+export async function deleteMessage(store: ChatStore, userId: string, roomId: string, id: string, now = Date.now()) {
+  const allowed = async (m: Message, caller: Membership) => {
+    if (m.userId !== userId) await requireAuthority(store, caller, m.userId);
+  };
+  const deleted = await changeMessage(store, userId, roomId, id, allowed, async (m) =>
     m.deletedAt ? undefined : { ...m, text: '', mentions: [], deletedAt: new Date(now).toISOString() },
   );
+  for (const report of await store.listReports(roomId)) {
+    if (report.messageId === id) await store.deleteReport(roomId, report.id);
+  }
+  return deleted;
 }

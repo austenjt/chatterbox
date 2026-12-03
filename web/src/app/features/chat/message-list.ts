@@ -2,7 +2,9 @@ import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, ElementRef, afterNextRender, afterRenderEffect, computed, inject, signal, viewChild } from '@angular/core';
 import { avatarColor } from '../../shared/avatar';
 import { LinkPreviews } from './link-previews';
+import { ChatApi, errorText } from '../../core/api/chat.api';
 import { RoomsStore } from '../../core/api/rooms.store';
+import { firstValueFrom } from 'rxjs';
 import { ChatMessage, ChatStore } from './chat.store';
 import { toRows } from './grouping';
 import { MarkdownPipe } from './markdown';
@@ -16,15 +18,24 @@ import { MarkdownPipe } from './markdown';
 export class MessageList {
   protected readonly store = inject(ChatStore);
   private readonly rooms = inject(RoomsStore);
+  private readonly chat = inject(ChatApi);
   protected readonly color = avatarColor;
   private readonly log = viewChild.required<ElementRef<HTMLElement>>('log');
-  private readonly draft = viewChild<ElementRef<HTMLTextAreaElement>>('draft');
+  private readonly draft = viewChild<ElementRef<HTMLElement>>('draft');
   protected readonly me = computed(() => (this.rooms.me.hasValue() ? this.rooms.me.value().id : ''));
-  /** The message being edited or awaiting delete confirmation. */
-  protected readonly action = signal<{ id: string; kind: 'edit' | 'delete' } | null>(null);
+  /** The message being edited, reported or awaiting delete confirmation. */
+  protected readonly action = signal<{ id: string; kind: 'edit' | 'delete' | 'report' } | null>(null);
+  /** Messages reported since the room was opened. */
+  protected readonly reported = signal<ReadonlySet<string>>(new Set());
   protected readonly actionError = signal<string | null>(null);
   protected readonly saving = signal(false);
   protected readonly rows = computed(() => toRows(this.store.messages()));
+  /** Whether the reader owns or moderates this room; the server decides what they may actually delete. */
+  protected readonly moderates = computed(() => {
+    const roomId = this.store.messages()[0]?.roomId;
+    const role = roomId ? this.rooms.find(roomId)?.role : undefined;
+    return role === 'owner' || role === 'moderator';
+  });
   private readonly scroller = viewChild.required<ElementRef<HTMLElement>>('scroller');
   private fromBottom = 0;
   private firstId?: string;
@@ -70,7 +81,7 @@ export class MessageList {
     if (last) this.start(last, 'edit');
   }
 
-  protected start(message: ChatMessage, kind: 'edit' | 'delete') {
+  protected start(message: ChatMessage, kind: 'edit' | 'delete' | 'report') {
     this.actionError.set(null);
     this.action.set({ id: message.id, kind });
   }
@@ -85,6 +96,19 @@ export class MessageList {
 
   protected remove(message: ChatMessage) {
     return this.finish(this.store.remove(message));
+  }
+
+  protected async report(event: Event, message: ChatMessage, reason: string) {
+    event.preventDefault();
+    if (!reason.trim()) return;
+    const sent = firstValueFrom(this.chat.report(message.roomId, message.id, reason)).then(
+      () => {
+        this.reported.update((ids) => new Set(ids).add(message.id));
+        return null;
+      },
+      (err) => errorText(err),
+    );
+    await this.finish(sent);
   }
 
   private async finish(request: Promise<string | null>) {

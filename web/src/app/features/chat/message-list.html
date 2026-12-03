@@ -55,18 +55,34 @@
                 <button type="button" class="link" (click)="action.set(null)">Keep</button>
               </p>
             }
+            @if (action()?.kind === 'report') {
+              <form class="tools" (submit)="report($event, row.message, reason.value)">
+                <input #draft #reason class="search" (keydown.escape)="action.set(null)" aria-label="Why are you reporting this message?" placeholder="Why are you reporting this?" maxlength="500" required />
+                <button type="submit" class="link" [disabled]="saving()">Send report</button>
+                <button type="button" class="link" (click)="action.set(null)">Cancel</button>
+              </form>
+            }
             @if (actionError()) {
               <p class="error" role="alert">{{ actionError() }}</p>
             }
           }
+          @if (reported().has(row.message.id)) {
+            <p class="tools" role="status">Reported to the room’s moderators.</p>
+          }
           @if (row.message.status === 'failed') {
-            <p class="error">Not sent. <button type="button" class="link" (click)="store.retry(row.message)">Retry</button></p>
+            <p class="error">Not sent. {{ row.message.failure }} <button type="button" class="link" (click)="store.retry(row.message)">Retry</button></p>
           }
         </div>
-        @if (row.message.userId === me() && !row.message.status && !row.message.deletedAt && action()?.id !== row.message.id) {
+        @if (!row.message.status && !row.message.deletedAt && action()?.id !== row.message.id) {
           <span class="actions">
-            <button type="button" class="link" (click)="start(row.message, 'edit')">Edit</button>
-            <button type="button" class="link" (click)="start(row.message, 'delete')">Delete</button>
+            @if (row.message.userId === me()) {
+              <button type="button" class="link" (click)="start(row.message, 'edit')">Edit</button>
+            } @else {
+              <button type="button" class="link" (click)="start(row.message, 'report')">Report</button>
+            }
+            @if (row.message.userId === me() || moderates()) {
+              <button type="button" class="link" (click)="start(row.message, 'delete')">Delete</button>
+            }
           </span>
         }
       </article>

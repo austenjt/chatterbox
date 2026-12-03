@@ -4,6 +4,7 @@ import * as messages from '../lib/messages';
 import { messageCreated, messageDeleted, messageUpdated, signalrOutput, unreadUpdated } from '../lib/realtime';
 import { ok, route } from '../lib/route';
 import { messagePreviews } from '../lib/previews';
+import { limits } from '../lib/rate-limit';
 import * as unread from '../lib/unread';
 import { cosmosUserStore, upsertUser } from '../lib/users';
 
@@ -29,7 +30,7 @@ route(
     ctx.extraOutputs.set(signalrOutput, [messageCreated(message)]);
     return ok(message, 201);
   },
-  { extraOutputs: [signalrOutput] },
+  { extraOutputs: [signalrOutput], limit: limits.send },
 );
 
 route(
@@ -42,7 +43,7 @@ route(
     ctx.extraOutputs.set(signalrOutput, [messageUpdated(message)]);
     return ok(message);
   },
-  { extraOutputs: [signalrOutput] },
+  { extraOutputs: [signalrOutput], limit: limits.change },
 );
 
 route(
@@ -54,7 +55,7 @@ route(
     ctx.extraOutputs.set(signalrOutput, [messageDeleted(message)]);
     return ok(message);
   },
-  { extraOutputs: [signalrOutput] },
+  { extraOutputs: [signalrOutput], limit: limits.change },
 );
 
 route(
@@ -70,6 +71,10 @@ route(
   { extraOutputs: [signalrOutput] },
 );
 
-route('linkPreviews', 'GET', 'rooms/{roomId}/messages/{id}/previews', async (req, p) =>
-  ok(await messagePreviews(store, p.userId, req.params.roomId, req.params.id)),
+route(
+  'linkPreviews',
+  'GET',
+  'rooms/{roomId}/messages/{id}/previews',
+  async (req, p) => ok(await messagePreviews(store, p.userId, req.params.roomId, req.params.id)),
+  { limit: limits.preview },
 );

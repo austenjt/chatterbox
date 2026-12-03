@@ -1,6 +1,6 @@
 import { encodeTime } from 'ulid';
 import { z } from 'zod';
-import { Community, Member, Membership, Message, Room } from '../models/chat';
+import { Ban, Community, Member, Membership, Message, Report, Room } from '../models/chat';
 import { User } from '../models/user';
 import { HttpError } from './http';
 
@@ -29,6 +29,14 @@ export interface ChatStore {
   countMessages(roomId: string, userId: string, after: string): Promise<{ unread: number; mentions: number }>;
   /** Resolves false when the membership changed or vanished since it was read. */
   replaceMembership(m: Membership): Promise<boolean>;
+  getBan(roomId: string, userId: string): Promise<Ban | undefined>;
+  listBans(roomId: string): Promise<Ban[]>;
+  saveBan(b: Ban): Promise<void>;
+  deleteBan(roomId: string, userId: string): Promise<void>;
+  listReports(roomId: string): Promise<Report[]>;
+  /** Replaces an earlier report with the same id. */
+  saveReport(r: Report): Promise<void>;
+  deleteReport(roomId: string, id: string): Promise<void>;
 }
 
 /** The cursor just below every message sent from this moment on. */
@@ -51,15 +59,20 @@ export async function createCommunity(store: ChatStore, userId: string, input: z
   return community;
 }
 
+export const roomSearch = z.object({ q: z.string().max(50).default(''), communityId: slug.optional() });
+
 export async function findRoom(store: ChatStore, roomId: string): Promise<Room> {
-  const match = /^([a-z0-9-]+)~[a-z0-9-]+$/.exec(roomId);
+  const match = /^([a-z0-9-]{1,40})~[a-z0-9-]{1,40}$/.exec(roomId);
   const room = match ? await store.getRoom(match[1], roomId) : undefined;
   if (!room) throw new HttpError(404, 'Room not found');
   return room;
 }
 
-export async function joinRoom(store: ChatStore, userId: string, roomId: string, role: Membership['role'] = 'member') {
+export async function joinRoom(store: ChatStore, userId: string, roomId: string) {
   const room = await findRoom(store, roomId);
+  if (await store.getBan(roomId, userId)) throw new HttpError(403, 'You were removed from this room');
+  // Whoever created the room owns it, also after leaving and coming back.
+  const role: Membership['role'] = room.createdBy === userId ? 'owner' : 'member';
   const now = Date.now();
   const added = await store.createMembership({
     id: roomId,
@@ -92,7 +105,7 @@ export async function createRoom(store: ChatStore, userId: string, input: z.outp
     createdAt: new Date().toISOString(),
   };
   if (!(await store.createRoom(room))) throw new HttpError(409, 'That room address is taken');
-  await joinRoom(store, userId, room.id, 'owner');
+  await joinRoom(store, userId, room.id);
   return { ...room, memberCount: 1 };
 }
 
@@ -108,7 +121,7 @@ export async function myRooms(store: ChatStore, userId: string) {
   const rooms = await Promise.all(
     memberships.map(async (m) => {
       const room = await store.getRoom(m.roomId.split('~')[0], m.roomId);
-      return room && { ...room, unreadCount: m.unreadCount ?? 0, mentionCount: m.mentionCount ?? 0, lastReadMessageId: m.lastReadMessageId };
+      return room && { ...room, role: m.role, unreadCount: m.unreadCount ?? 0, mentionCount: m.mentionCount ?? 0, lastReadMessageId: m.lastReadMessageId };
     }),
   );
   return rooms.filter((r) => !!r).sort((a, b) => a.id.localeCompare(b.id));

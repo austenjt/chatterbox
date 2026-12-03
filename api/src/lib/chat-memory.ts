@@ -1,4 +1,4 @@
-import { Community, Membership, Message, Room } from '../models/chat';
+import { Ban, Community, Membership, Message, Report, Room } from '../models/chat';
 import { User } from '../models/user';
 import { ChatStore } from './chat';
 
@@ -8,6 +8,8 @@ export function memoryChatStore(users: User[] = []): ChatStore {
   const rooms = new Map<string, Room>();
   const memberships = new Map<string, Membership>();
   const messages = new Map<string, Message>();
+  const bans = new Map<string, Ban>();
+  const reports = new Map<string, Report>();
   const key = (userId: string, roomId: string) => `${userId}|${roomId}`;
   const add = <T>(map: Map<string, T>, k: string, v: T) => (map.has(k) ? false : (map.set(k, v), true));
   let version = 0;
@@ -15,6 +17,13 @@ export function memoryChatStore(users: User[] = []): ChatStore {
   const swap = <T extends { _etag?: string }>(map: Map<string, T>, k: string, v: T) =>
     map.has(k) && map.get(k)!._etag === v._etag ? (map.set(k, stamp(v)), true) : false;
   return {
+    getBan: async (r, u) => bans.get(key(u, r)),
+    listBans: async (r) => [...bans.values()].filter((b) => b.roomId === r),
+    saveBan: async (b) => void bans.set(key(b.userId, b.roomId), b),
+    deleteBan: async (r, u) => void bans.delete(key(u, r)),
+    listReports: async (r) => [...reports.values()].filter((x) => x.roomId === r),
+    saveReport: async (x) => void reports.set(key(x.id, x.roomId), x),
+    deleteReport: async (r, id) => void reports.delete(key(id, r)),
     replaceMessage: async (m) => swap(messages, key(m.roomId, m.id), m),
     replaceMembership: async (m) => swap(memberships, key(m.userId, m.roomId), m),
     countMessages: async (roomId, userId, after) => {

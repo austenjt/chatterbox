@@ -1,0 +1,10 @@
+:host { display: block; }
+h2 { font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; color: var(--cb-muted); }
+ul { list-style: none; padding: 0; display: grid; gap: .5rem; grid-template-columns: minmax(0, 1fr); }
+li { display: flex; align-items: center; gap: .6rem; min-width: 0; }
+.avatar { width: 28px; height: 28px; }
+.who { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+small { color: var(--cb-muted); margin-left: .35rem; }
+.tools { display: flex; flex-wrap: wrap; gap: .5rem; font-size: .8rem; }
+.report { display: grid; gap: .25rem; font-size: .9rem; overflow-wrap: anywhere; padding: .5rem; border: 1px solid var(--cb-border); border-radius: 4px; }
+q { color: var(--cb-muted); max-height: 6em; overflow: auto; }

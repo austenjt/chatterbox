@@ -1,6 +1,7 @@
 import { cosmosChatStore as store } from '../lib/chat-cosmos';
 import { HttpError } from '../lib/http';
 import { connectionInfo, groupAction, signalrOutput } from '../lib/realtime';
+import { limits } from '../lib/rate-limit';
 import { ok, route } from '../lib/route';
 
 // The user id is in the route because the input binding can only read it from the request.
@@ -17,5 +18,5 @@ route(
     ctx.extraOutputs.set(signalrOutput, memberships.map((m) => groupAction('add', p.userId, m.roomId)));
     return ok(ctx.extraInputs.get(connectionInfo));
   },
-  { extraInputs: [connectionInfo], extraOutputs: [signalrOutput] },
+  { extraInputs: [connectionInfo], extraOutputs: [signalrOutput], limit: limits.connect },
 );

@@ -1,4 +1,4 @@
-# Chatterbox
+# ChatterBox
 
 Community chat app (Angular + Azure Functions + Cosmos DB serverless + Azure SignalR). See [PLAN.md](PLAN.md).
 
@@ -17,8 +17,12 @@ Local development uses the serverless Cosmos DB account `chatterboxim-cosmos` in
 ## Tests
 `cd api && npm test` · `cd web && npx ng test --watch=false`
 
-## Deploy (dev)
+## Deploy (production)
+See the [runbook](docs/runbook.md) for checks, rollback, alerts and backups.
+
 Live site: https://witty-forest-0e9d3431e.6.azurestaticapps.net · API: https://cb-dev-api-d5proe.azurewebsites.net/api
+
+Infrastructure (the `dev` in the parameter and resource names is historical: this is production, and changing it would create new resources):
 
 ```bash
 az deployment group create --subscription 6a88da8f-a3ab-49f5-92b7-097a0c5e2a39 -g chatterbox-rg --template-file infra/main.bicep --parameters environmentName=dev

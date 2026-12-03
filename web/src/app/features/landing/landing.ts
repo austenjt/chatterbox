@@ -8,7 +8,7 @@ import { Logo } from '../../shared/logo';
   template: `
     <main>
       <app-logo [size]="112" />
-      <h1>Chatterbox</h1>
+      <h1>ChatterBox</h1>
       <p>Chat rooms for developers and communities.</p>
       <button type="button" (click)="auth.signIn()">Sign in or sign up</button>
       @if (auth.error()) {

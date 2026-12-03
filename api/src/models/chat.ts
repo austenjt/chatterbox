@@ -20,7 +20,7 @@ export interface Membership {
   id: string; // roomId
   roomId: string;
   userId: string;
-  role: 'owner' | 'member';
+  role: 'owner' | 'moderator' | 'member';
   joinedAt: string;
   lastReadMessageId?: string;
   unreadCount?: number;
@@ -62,4 +62,25 @@ export interface Member {
   username: string;
   displayName: string;
   role: Membership['role'];
+}
+
+/** A person removed from a room, who may not rejoin until unblocked. */
+export interface Ban {
+  id: string; // userId
+  roomId: string;
+  userId: string;
+  createdBy: string;
+  createdAt: string;
+}
+
+/** One member's complaint about one message. */
+export interface Report {
+  id: string; // `${messageId}_${reporterId}`
+  roomId: string;
+  messageId: string;
+  author: Message['author'];
+  text: string; // as it read when reported
+  reason: string;
+  reporterId: string;
+  createdAt: string;
 }

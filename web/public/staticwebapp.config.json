@@ -1,3 +1,17 @@
 {
-  "navigationFallback": { "rewrite": "/index.html", "exclude": ["/assets/*", "*.{css,js,ico,png,svg,woff2}"] }
+  "navigationFallback": {
+    "rewrite": "/index.html",
+    "exclude": [
+      "/assets/*",
+      "*.{css,js,ico,png,svg,woff,woff2}"
+    ]
+  },
+  "globalHeaders": {
+    "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; font-src 'self'; connect-src 'self' https://cb-dev-api-d5proe.azurewebsites.net https://cb-dev-signalr-d5proe.service.signalr.net wss://cb-dev-signalr-d5proe.service.signalr.net https://chatterboxim.ciamlogin.com https://277b86a7-439c-46e4-83b0-5408b3d505ad.ciamlogin.com; frame-src 'self' https://chatterboxim.ciamlogin.com https://277b86a7-439c-46e4-83b0-5408b3d505ad.ciamlogin.com; frame-ancestors 'self'; form-action 'self' https://chatterboxim.ciamlogin.com; base-uri 'self'; object-src 'none'",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "SAMEORIGIN",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    "Strict-Transport-Security": "max-age=31536000"
+  }
 }

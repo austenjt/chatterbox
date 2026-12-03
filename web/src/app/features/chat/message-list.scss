@@ -19,7 +19,7 @@ time { margin-left: auto; color: var(--cb-muted); font-size: .8rem; }
 .day::before, .day::after { content: ''; flex: 1; border-top: 1px solid var(--cb-border); }
 .hint { padding: 0 1.5rem; color: var(--cb-muted); }
 .ghosts { display: grid; gap: 1rem; padding: 1rem 1.5rem; }
-.more, .link { background: none; border: 0; padding: 0; font: inherit; color: var(--cb-link); cursor: pointer; text-decoration: underline; }
+.more { background: none; border: 0; padding: 0; font: inherit; color: var(--cb-link); cursor: pointer; text-decoration: underline; }
 .more { display: block; margin: 0 auto .25rem; }
 .error { margin: .25rem 0; }
 .jump { position: absolute; right: 1rem; bottom: .75rem; border-radius: 999px; }

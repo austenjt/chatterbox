@@ -8,7 +8,7 @@ import { Logo } from '../../shared/logo';
   template: `
     <div class="pane-body">
       <app-logo [size]="96" />
-      <h1>Welcome to Chatterbox</h1>
+      <h1>Welcome to ChatterBox</h1>
       <p>Pick a room on the left, <a routerLink="/explore">explore public rooms</a>, or add your own.</p>
     </div>
   `,

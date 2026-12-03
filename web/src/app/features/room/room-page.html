@@ -47,17 +47,15 @@
       <button type="button" class="close" aria-label="Close room information" (click)="panelOpen.set(false)">✕</button>
       <h2>Topic</h2>
       <p>{{ details.value().topic || 'No topic yet.' }}</p>
-      <h2>Members ({{ details.value().memberCount }})</h2>
-      <ul>
-        @for (m of members.hasValue() ? members.value() : []; track m.id) {
-          <li [title]="'@' + m.username">
-            <span class="avatar" aria-hidden="true" [style.background]="color(m.id)">{{ m.displayName.charAt(0).toUpperCase() }}</span>
-            {{ m.displayName }}
-          </li>
-        } @empty {
-          @if (members.isLoading()) { <li><span class="skeleton" style="width: 70%"></span></li> }
-        }
-      </ul>
+      <app-room-people
+        [roomId]="details.value().id"
+        [count]="details.value().memberCount"
+        [members]="members.hasValue() ? members.value() : []"
+        [loading]="members.isLoading()"
+        [myRole]="joined() ? myRole() : 'member'"
+        [myId]="myId()"
+        (changed)="refresh()"
+      />
       <h2>Recent links</h2>
       <ul>
         @for (link of links(); track link) {

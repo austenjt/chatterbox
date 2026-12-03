@@ -34,3 +34,6 @@ export const messageDeleted = toRoom('message.deleted');
 
 /** Sent to every connection of one user. */
 export const unreadUpdated = (userId: string, state: ReadState) => ({ target: 'unread.updated', userId, arguments: [state] });
+
+/** Tells one user that their rooms or their role in one changed, so they should list them again. */
+export const membershipChanged = (userId: string, roomId: string) => ({ target: 'membership.changed', userId, arguments: [{ roomId }] });

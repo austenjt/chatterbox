@@ -5,7 +5,7 @@ import { decodeTime, encodeTime, ulid } from 'ulid';
 import { ChatApi, Me, Message, errorText } from '../../core/api/chat.api';
 import { SignalRService } from '../../core/realtime/signalr.service';
 
-export type ChatMessage = Message & { status?: 'sending' | 'failed' };
+export type ChatMessage = Message & { status?: 'sending' | 'failed'; failure?: string };
 
 /** Gap-fill reaches back this far, in case two servers stored messages slightly out of id order. */
 const OVERLAP_MS = 10_000;
@@ -149,7 +149,7 @@ export class ChatStore {
   }
 
   retry(message: ChatMessage) {
-    const again: ChatMessage = { ...message, status: 'sending' };
+    const again: ChatMessage = { ...message, status: 'sending', failure: undefined };
     this.put(again);
     return this.deliver(again);
   }
@@ -179,10 +179,10 @@ export class ChatStore {
     try {
       const saved = await firstValueFrom(this.chat.send(message.roomId, { id: message.id, text: message.text }));
       if (generation === this.generation) this.merge([saved]);
-    } catch {
+    } catch (err) {
       // The live echo may have confirmed it even though the response was lost.
       if (generation === this.generation && this.byId().get(message.id)?.status) {
-        this.put({ ...message, status: 'failed' });
+        this.put({ ...message, status: 'failed', failure: errorText(err) });
       }
     }
   }

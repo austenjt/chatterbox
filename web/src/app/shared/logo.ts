@@ -1,6 +1,6 @@
 import { Component, input } from '@angular/core';
 
-/** The Chatterbox cube: three visible faces, each with its own emoji. Mirrors public/favicon.svg. */
+/** The ChatterBox cube: three visible faces, each with its own emoji. Mirrors public/favicon.svg. */
 @Component({
   selector: 'app-logo',
   template: `

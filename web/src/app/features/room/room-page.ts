@@ -1,5 +1,6 @@
 import { httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, input, linkedSignal, signal, untracked, viewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ChatApi, Member, Room, api, errorText } from '../../core/api/chat.api';
@@ -11,11 +12,12 @@ import { MessageList } from '../chat/message-list';
 import { ReadMarker } from '../chat/read-marker';
 import { linksIn } from '../chat/links';
 import { avatarColor } from '../../shared/avatar';
+import { RoomPeople } from './room-people';
 import { Logo } from '../../shared/logo';
 
 @Component({
   selector: 'app-room-page',
-  imports: [MessageList, Composer, Logo],
+  imports: [MessageList, Composer, Logo, RoomPeople],
   host: { '(document:keydown.escape)': 'closeOverlay()' },
   providers: [ChatStore, ReadMarker],
   templateUrl: './room-page.html',
@@ -42,6 +44,8 @@ export class RoomPage {
   protected readonly joined = computed(() => this.store.isMember(this.roomId()));
   protected readonly panelOpen = signal(window.innerWidth > 900);
   protected readonly color = avatarColor;
+  protected readonly myRole = computed(() => this.store.find(this.roomId())?.role ?? 'member');
+  protected readonly myId = computed(() => (this.store.me.hasValue() ? this.store.me.value().id : ''));
   private readonly list = viewChild(MessageList);
   /** Newest first, from the messages loaded so far. */
   protected readonly links = computed(() =>
@@ -52,6 +56,7 @@ export class RoomPage {
 
   constructor() {
     inject(ReadMarker);
+    this.realtime.membership$.pipe(takeUntilDestroyed()).subscribe(() => this.refresh());
     effect(() => {
       const roomId = this.joined() ? this.roomId() : null;
       untracked(() => this.messages.open(roomId));
@@ -72,6 +77,12 @@ export class RoomPage {
     if (me.hasValue()) this.messages.send(text, me.value());
   }
 
+  protected refresh() {
+    this.store.reload();
+    this.details.reload();
+    this.members.reload();
+  }
+
   protected join() {
     return this.run(() => firstValueFrom(this.chat.join(this.roomId())));
   }
@@ -88,9 +99,7 @@ export class RoomPage {
     this.error.set(null);
     try {
       await action();
-      this.store.reload();
-      this.details.reload();
-      this.members.reload();
+      this.refresh();
     } catch (err) {
       this.error.set(errorText(err));
     } finally {

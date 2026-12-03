@@ -1,5 +1,5 @@
 import { Container, SqlQuerySpec } from '@azure/cosmos';
-import { Community, Membership, Message, Room } from '../models/chat';
+import { Ban, Community, Membership, Message, Report, Room } from '../models/chat';
 import { User } from '../models/user';
 import { ChatStore } from './chat';
 import { db } from './cosmos';
@@ -40,7 +40,27 @@ async function create<T extends object>(container: string, item: T): Promise<boo
   }
 }
 
+/** Deleting what is already gone is fine. */
+async function remove(container: string, id: string, partitionKey: string) {
+  try {
+    await c(container).item(id, partitionKey).delete();
+  } catch (err) {
+    if ((err as { code?: number }).code !== 404) throw err;
+  }
+}
+
 export const cosmosChatStore: ChatStore = {
+  getBan: (roomId, userId) => read<Ban>('bans', userId, roomId),
+  listBans: (roomId) => query<Ban>('bans', { query: 'SELECT TOP 200 * FROM c' }, roomId),
+  async saveBan(ban) {
+    await c('bans').items.upsert(ban);
+  },
+  deleteBan: (roomId, userId) => remove('bans', userId, roomId),
+  listReports: (roomId) => query<Report>('reports', { query: 'SELECT TOP 100 * FROM c ORDER BY c.createdAt DESC' }, roomId),
+  async saveReport(report) {
+    await c('reports').items.upsert(report);
+  },
+  deleteReport: (roomId, id) => remove('reports', id, roomId),
   getCommunity: (id) => read<Community>('communities', id, id),
   listCommunities: () => query<Community>('communities', { query: 'SELECT TOP 100 * FROM c' }),
   createCommunity: (community) => create('communities', community),

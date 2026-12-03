@@ -21,6 +21,7 @@ export class RoomsStore {
     const realtime = inject(SignalRService);
     realtime.unread$.pipe(takeUntilDestroyed()).subscribe((state) => this.apply(state));
     realtime.resync$.pipe(takeUntilDestroyed()).subscribe(() => this.reload());
+    realtime.membership$.pipe(takeUntilDestroyed()).subscribe(() => this.reload());
   }
 
   find(roomId: string) {

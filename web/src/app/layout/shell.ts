@@ -41,9 +41,9 @@ export class Shell {
     const title = inject(Title);
     effect(() => {
       const total = this.store.unreadTotal();
-      title.setTitle(total ? `(${this.badge(total)}) Chatterbox` : 'Chatterbox');
+      title.setTitle(total ? `(${this.badge(total)}) ChatterBox` : 'ChatterBox');
     });
-    inject(DestroyRef).onDestroy(() => title.setTitle('Chatterbox'));
+    inject(DestroyRef).onDestroy(() => title.setTitle('ChatterBox'));
     effect(() => {
       if (this.store.me.hasValue()) realtime.start(this.store.me.value().id);
     });

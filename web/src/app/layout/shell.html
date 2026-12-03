@@ -2,7 +2,7 @@
   <button type="button" class="scrim" aria-label="Close room list" (click)="menuOpen.set(false)"></button>
 }
 <nav aria-label="Rooms" [class.open]="menuOpen()" (click)="navigated($event)">
-  <a class="brand" routerLink="/home"><app-logo />Chatterbox</a>
+  <a class="brand" routerLink="/home"><app-logo />ChatterBox</a>
   <input type="search" placeholder="Filter rooms" aria-label="Filter rooms" (input)="filter.set($any($event.target).value)" />
   <a class="item" routerLink="/explore" routerLinkActive="active">Explore</a>
   <button type="button" class="item" (click)="switcher().open()">Jump to room <kbd>{{ modifier }} K</kbd></button>

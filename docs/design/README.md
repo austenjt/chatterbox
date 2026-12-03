@@ -1,4 +1,4 @@
-# Chatterbox design notes
+# ChatterBox design notes
 
 ## Logo
 An isometric cube showing three faces, each with a different emoji: 💬 on top, 😄 on the left, 🚀 on the right.

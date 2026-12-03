@@ -81,7 +81,7 @@ function get(url: URL, policy: FetchPolicy, signal: AbortSignal): Promise<Incomi
       agent: false,
       signal,
       lookup: guardedLookup(policy),
-      headers: { 'user-agent': 'ChatterboxLinkPreview/1.0', accept: 'text/html', 'accept-encoding': 'identity' },
+      headers: { 'user-agent': 'ChatterBoxLinkPreview/1.0', accept: 'text/html', 'accept-encoding': 'identity' },
     })
       .on('response', resolve)
       .on('error', reject)
