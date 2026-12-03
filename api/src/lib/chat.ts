@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Community, Member, Membership, Room } from '../models/chat';
+import { Community, Member, Membership, Message, Room } from '../models/chat';
 import { User } from '../models/user';
 import { HttpError } from './http';
 
@@ -18,6 +18,10 @@ export interface ChatStore {
   createMembership(m: Membership): Promise<boolean>;
   deleteMembership(userId: string, roomId: string): Promise<boolean>;
   getUsers(ids: string[]): Promise<User[]>;
+  getMessage(roomId: string, id: string): Promise<Message | undefined>;
+  createMessage(m: Message): Promise<boolean>;
+  /** With `after`: ids above it, ascending. Otherwise newest first, below `before` when given. */
+  listMessages(roomId: string, q: { before?: string; after?: string; limit: number }): Promise<Message[]>;
 }
 
 const RESERVED = ['home', 'explore', 'auth-callback', 'api', 'assets'];

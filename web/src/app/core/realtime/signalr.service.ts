@@ -1,0 +1,69 @@
+import { DestroyRef, Injectable, inject, signal } from '@angular/core';
+import { HubConnection, HubConnectionBuilder, LogLevel } from '@microsoft/signalr';
+import { Subject } from 'rxjs';
+import { Message, api } from '../api/chat.api';
+import { AuthService } from '../auth/auth.service';
+
+const retryDelay = (attempt: number) => Math.min(1000 * 2 ** attempt, 30_000);
+
+/** The live connection. Provided by the shell, so it closes with the session. */
+@Injectable()
+export class SignalRService {
+  private readonly auth = inject(AuthService);
+  private connection?: HubConnection;
+  private retry?: ReturnType<typeof setTimeout>;
+  private closed = false;
+
+  readonly state = signal<'connecting' | 'online' | 'offline'>('connecting');
+  readonly messageCreated$ = new Subject<Message>();
+  /** Emits whenever messages may have been missed and should be fetched. */
+  readonly resync$ = new Subject<void>();
+
+  constructor() {
+    const online = () => this.resync$.next();
+    window.addEventListener('online', online);
+    inject(DestroyRef).onDestroy(() => {
+      window.removeEventListener('online', online);
+      this.closed = true;
+      clearTimeout(this.retry);
+      void this.connection?.stop();
+    });
+  }
+
+  start(userId: string) {
+    if (this.connection) return;
+    const connection = new HubConnectionBuilder()
+      // The client appends /negotiate, then connects to SignalR with the token that returns.
+      .withUrl(api(`/signalr/${encodeURIComponent(userId)}`), {
+        accessTokenFactory: async () => (await this.auth.getToken()) ?? '',
+        withCredentials: false,
+      })
+      .withAutomaticReconnect({ nextRetryDelayInMilliseconds: (c) => retryDelay(c.previousRetryCount) })
+      .configureLogging(LogLevel.Warning)
+      .build();
+    connection.on('message.created', (message: Message) => this.messageCreated$.next(message));
+    connection.onreconnecting(() => this.state.set('offline'));
+    connection.onreconnected(() => this.connected());
+    connection.onclose(() => this.connect(0));
+    this.connection = connection;
+    void this.connect(0);
+  }
+
+  /** Automatic reconnect only covers established connections, so (re)starting retries here. */
+  private async connect(attempt: number) {
+    if (this.closed) return;
+    try {
+      await this.connection!.start();
+      this.connected();
+    } catch (err) {
+      console.warn(err);
+      this.state.set('offline');
+      this.retry = setTimeout(() => this.connect(attempt + 1), retryDelay(attempt));
+    }
+  }
+
+  private connected() {
+    this.state.set('online');
+    this.resync$.next();
+  }
+}

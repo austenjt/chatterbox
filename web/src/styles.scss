@@ -20,3 +20,22 @@ body { margin: 0; font-family: 'Source Sans 3', 'Source Sans Pro', system-ui, sa
 .pane-header p { margin: 0; color: var(--cb-muted); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pane-body { padding: 1rem; overflow: auto; }
 .error { color: #b3261e; }
+
+/* Rendered Markdown is injected HTML, so component styles cannot reach it. */
+.markdown { overflow-wrap: anywhere; line-height: 1.45; }
+.markdown > * { margin: 0 0 .35rem; }
+.markdown > :last-child { margin-bottom: 0; }
+.markdown :is(h1, h2, h3, h4, h5, h6) { font-size: 1.05rem; }
+.markdown a { color: var(--cb-accent); }
+.markdown blockquote { padding-left: .75rem; border-left: 3px solid var(--cb-border); color: var(--cb-muted); }
+.markdown code { font-family: ui-monospace, Menlo, monospace; font-size: .875em; background: #f2f5f6; border-radius: 3px; padding: .1em .3em; }
+.markdown pre { background: #f2f5f6; border-radius: 3px; padding: .6rem .75rem; overflow-x: auto; }
+.markdown pre code { padding: 0; background: none; }
+.markdown table { border-collapse: collapse; display: block; overflow-x: auto; }
+.markdown :is(th, td) { border: 1px solid var(--cb-border); padding: .2rem .5rem; }
+.hljs-comment, .hljs-quote { color: #6a737d; font-style: italic; }
+.hljs-keyword, .hljs-selector-tag, .hljs-type { color: #a626a4; }
+.hljs-string, .hljs-attr, .hljs-addition { color: #2f7d32; }
+.hljs-number, .hljs-literal, .hljs-variable { color: #986801; }
+.hljs-title, .hljs-name, .hljs-section, .hljs-built_in { color: #2c62c9; }
+.hljs-deletion { color: #b3261e; }

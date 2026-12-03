@@ -1,12 +1,18 @@
 import { httpResource } from '@angular/common/http';
-import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, linkedSignal, signal, untracked } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ChatApi, Member, Room, api, errorText } from '../../core/api/chat.api';
 import { RoomsStore } from '../../core/api/rooms.store';
+import { SignalRService } from '../../core/realtime/signalr.service';
+import { ChatStore } from '../chat/chat.store';
+import { Composer } from '../chat/composer';
+import { MessageList } from '../chat/message-list';
 
 @Component({
   selector: 'app-room-page',
+  imports: [MessageList, Composer],
+  providers: [ChatStore],
   templateUrl: './room-page.html',
   styleUrl: './room-page.scss',
 })
@@ -18,6 +24,8 @@ export class RoomPage {
   private readonly chat = inject(ChatApi);
   private readonly router = inject(Router);
   protected readonly store = inject(RoomsStore);
+  protected readonly messages = inject(ChatStore);
+  protected readonly realtime = inject(SignalRService);
 
   private readonly roomId = computed(() => `${this.community()}~${this.room()}`);
   protected readonly details = httpResource<Room>(() => api(`/rooms/${encodeURIComponent(this.roomId())}`));
@@ -26,6 +34,18 @@ export class RoomPage {
   protected readonly panelOpen = signal(window.innerWidth > 900);
   protected readonly busy = signal(false);
   protected readonly error = linkedSignal<string, string | null>({ source: this.roomId, computation: () => null });
+
+  constructor() {
+    effect(() => {
+      const roomId = this.joined() ? this.roomId() : null;
+      untracked(() => this.messages.open(roomId));
+    });
+  }
+
+  protected send(text: string) {
+    const me = this.store.me;
+    if (me.hasValue()) this.messages.send(text, me.value());
+  }
 
   protected join() {
     return this.run(() => firstValueFrom(this.chat.join(this.roomId())));

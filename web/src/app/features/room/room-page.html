@@ -7,7 +7,18 @@
       <p>{{ details.value().topic }}</p>
       <button type="button" class="btn secondary" [attr.aria-expanded]="panelOpen()" (click)="panelOpen.set(!panelOpen())">Info</button>
     </header>
-    <div class="pane-body messages">Messages arrive in Phase 3.</div>
+    @if (joined()) {
+      @if (realtime.state() === 'offline') {
+        <p class="notice" role="status">Live updates are disconnected. Reconnecting…</p>
+      }
+      @for (id of [details.value().id]; track id) {
+        <app-message-list />
+      }
+    } @else {
+      <div class="pane-body empty">
+        @if (!store.loading()) { Join this room to read and send messages. }
+      </div>
+    }
     <footer>
       @if (error()) {
         <p class="error" role="alert">{{ error() }}</p>
@@ -15,7 +26,9 @@
       @if (!joined() && !store.loading()) {
         <button type="button" class="btn" [disabled]="busy()" (click)="join()">Join room</button>
       } @else {
-        <input class="search" disabled placeholder="Message composer arrives in Phase 3" aria-label="Message" />
+        @for (id of [details.value().id]; track id) {
+          <app-composer [disabled]="!joined() || !store.me.hasValue()" (send)="send($event)" />
+        }
       }
     </footer>
   </div>

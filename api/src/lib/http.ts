@@ -22,11 +22,11 @@ export function toResponse(err: unknown, ctx: InvocationContext): HttpResponseIn
 
 /** Wraps a handler with authentication and consistent error responses. */
 export function authed(
-  handler: (req: HttpRequest, principal: Principal) => Promise<HttpResponseInit>,
+  handler: (req: HttpRequest, principal: Principal, ctx: InvocationContext) => Promise<HttpResponseInit>,
 ): HttpHandler {
   return async (req, ctx) => {
     try {
-      return await handler(req, await requirePrincipal(req));
+      return await handler(req, await requirePrincipal(req), ctx);
     } catch (err) {
       return toResponse(err, ctx);
     }

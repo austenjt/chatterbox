@@ -6,6 +6,16 @@ export interface Community { id: string; name: string; ownerId: string }
 export interface Room { id: string; communityId: string; slug: string; name: string; topic: string; memberCount: number }
 export interface Member { id: string; username: string; displayName: string; role: 'owner' | 'member' }
 export interface Me { id: string; username: string; displayName: string }
+export interface Message {
+  id: string;
+  roomId: string;
+  userId: string;
+  author: { username: string; displayName: string };
+  text: string;
+  createdAt: string;
+  clientId?: string;
+}
+export interface MessagePage { messages: Message[]; hasMore: boolean }
 
 export const api = (path: string) => `${environment.apiBaseUrl}${path}`;
 export const roomLink = (room: Room) => ['/', room.communityId, room.slug];
@@ -29,5 +39,11 @@ export class ChatApi {
   }
   leave(roomId: string) {
     return this.http.post<void>(api(`/rooms/${roomId}/leave`), null);
+  }
+  history(roomId: string, cursor: { before?: string; after?: string } = {}) {
+    return this.http.get<MessagePage>(api(`/rooms/${roomId}/messages`), { params: { ...cursor } });
+  }
+  send(roomId: string, body: { id: string; text: string }) {
+    return this.http.post<Message>(api(`/rooms/${roomId}/messages`), body);
   }
 }

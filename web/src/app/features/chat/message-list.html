@@ -1,0 +1,44 @@
+<div #scroller class="scroller" tabindex="0" aria-label="Messages" (scroll)="scrolled()">
+  @if (store.hasOlder()) {
+    <button type="button" class="more" [disabled]="store.loading()" (click)="store.loadOlder()">
+      {{ store.loading() ? 'Loading…' : 'Load older messages' }}
+    </button>
+  }
+  <div role="log">
+    @for (row of rows(); track row.message.id) {
+      @if (row.newDay) {
+        <div class="day"><span>{{ row.message.createdAt | date: 'fullDate' }}</span></div>
+      }
+      <article [class.head]="row.head" [class.pending]="row.message.status === 'sending'">
+        @if (row.head) {
+          <span class="avatar" aria-hidden="true">{{ row.message.author.displayName.charAt(0).toUpperCase() }}</span>
+        } @else {
+          <span></span>
+        }
+        <div>
+          @if (row.head) {
+            <header>
+              <strong [title]="'@' + row.message.author.username">{{ row.message.author.displayName }}</strong>
+              <time [attr.datetime]="row.message.createdAt">{{ row.message.createdAt | date: 'shortTime' }}</time>
+            </header>
+          }
+          <div class="markdown" [innerHTML]="row.message.text | markdown"></div>
+          @if (row.message.status === 'failed') {
+            <p class="error">Not sent. <button type="button" class="link" (click)="store.retry(row.message)">Retry</button></p>
+          }
+        </div>
+      </article>
+    } @empty {
+      <p class="hint">{{ store.loading() ? 'Loading…' : store.error() ? '' : 'No messages yet. Say hello.' }}</p>
+    }
+  </div>
+  @if (store.error()) {
+    <p class="error hint" role="alert">
+      {{ store.error() }}
+      <button type="button" class="link" (click)="store.messages().length ? store.sync() : store.loadLatest()">Try again</button>
+    </p>
+  }
+</div>
+@if (!atBottom()) {
+  <button type="button" class="btn jump" (click)="jumpToLatest()">Jump to latest ↓</button>
+}

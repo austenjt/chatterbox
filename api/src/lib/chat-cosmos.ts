@@ -1,5 +1,5 @@
 import { Container, SqlQuerySpec } from '@azure/cosmos';
-import { Community, Membership, Room } from '../models/chat';
+import { Community, Membership, Message, Room } from '../models/chat';
 import { User } from '../models/user';
 import { ChatStore } from './chat';
 import { db } from './cosmos';
@@ -60,6 +60,20 @@ export const cosmosChatStore: ChatStore = {
       if ((err as { code?: number }).code === 404) return false;
       throw err;
     }
+  },
+  getMessage: (roomId, id) => read<Message>('messages', id, roomId),
+  createMessage: (m) => create('messages', m),
+  listMessages(roomId, { before, after, limit }) {
+    const cursor = after ?? before;
+    const where = cursor ? `WHERE c.id ${after ? '>' : '<'} @cursor` : '';
+    return query<Message>(
+      'messages',
+      {
+        query: `SELECT TOP @limit c.id, c.roomId, c.userId, c.author, c.text, c.createdAt, c.clientId FROM c ${where} ORDER BY c.id ${after ? 'ASC' : 'DESC'}`,
+        parameters: [{ name: '@limit', value: limit }, ...(cursor ? [{ name: '@cursor', value: cursor }] : [])],
+      },
+      roomId,
+    );
   },
   async getUsers(ids) {
     if (!ids.length) return [];

@@ -24,6 +24,22 @@ export interface Membership {
   joinedAt: string;
 }
 
+export interface Message {
+  id: string; // ULID, sorts chronologically
+  roomId: string;
+  userId: string;
+  author: { username: string; displayName: string };
+  text: string;
+  createdAt: string;
+  /** The sender's proposed id, kept only when the server had to assign another one. */
+  clientId?: string;
+}
+
+export interface MessagePage {
+  messages: Message[]; // oldest first
+  hasMore: boolean;
+}
+
 /** What other users may see: never includes email. */
 export interface Member {
   id: string;

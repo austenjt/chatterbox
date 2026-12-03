@@ -1,16 +1,9 @@
-import { app, HttpMethod, HttpRequest, HttpResponseInit } from '@azure/functions';
-import { Principal } from '../lib/auth';
 import * as chat from '../lib/chat';
 import { cosmosChatStore as store } from '../lib/chat-cosmos';
-import { authed, readBody } from '../lib/http';
+import { readBody } from '../lib/http';
+import { groupAction, signalrOutput } from '../lib/realtime';
+import { ok, route } from '../lib/route';
 import { cosmosUserStore, upsertUser } from '../lib/users';
-
-type Handler = (req: HttpRequest, p: Principal) => Promise<HttpResponseInit>;
-const ok = (jsonBody: unknown, status = 200): HttpResponseInit => ({ status, jsonBody });
-
-function route(name: string, method: HttpMethod, path: string, handler: Handler) {
-  app.http(name, { methods: [method], authLevel: 'anonymous', route: path, handler: authed(handler) });
-}
 
 route('myRooms', 'GET', 'me/rooms', async (_req, p) => ok(await chat.myRooms(store, p.userId)));
 
@@ -24,24 +17,46 @@ route('searchRooms', 'GET', 'rooms', async (req) =>
   ok(await store.searchRooms((req.query.get('q') ?? '').slice(0, 50), req.query.get('communityId') ?? undefined)),
 );
 
-route('createRoom', 'POST', 'rooms', async (req, p) => {
-  const input = await readBody(req, chat.newRoom);
-  await upsertUser(p, cosmosUserStore);
-  return ok(await chat.createRoom(store, p.userId, input), 201);
-});
+route(
+  'createRoom',
+  'POST',
+  'rooms',
+  async (req, p, ctx) => {
+    const input = await readBody(req, chat.newRoom);
+    await upsertUser(p, cosmosUserStore);
+    const room = await chat.createRoom(store, p.userId, input);
+    ctx.extraOutputs.set(signalrOutput, [groupAction('add', p.userId, room.id)]);
+    return ok(room, 201);
+  },
+  { extraOutputs: [signalrOutput] },
+);
 
 route('getRoom', 'GET', 'rooms/{roomId}', async (req) => ok(await chat.findRoom(store, req.params.roomId)));
 
-route('joinRoom', 'POST', 'rooms/{roomId}/join', async (req, p) => {
-  await upsertUser(p, cosmosUserStore);
-  await chat.joinRoom(store, p.userId, req.params.roomId);
-  return { status: 204 };
-});
+route(
+  'joinRoom',
+  'POST',
+  'rooms/{roomId}/join',
+  async (req, p, ctx) => {
+    await upsertUser(p, cosmosUserStore);
+    await chat.joinRoom(store, p.userId, req.params.roomId);
+    ctx.extraOutputs.set(signalrOutput, [groupAction('add', p.userId, req.params.roomId)]);
+    return { status: 204 };
+  },
+  { extraOutputs: [signalrOutput] },
+);
 
-route('leaveRoom', 'POST', 'rooms/{roomId}/leave', async (req, p) => {
-  await chat.leaveRoom(store, p.userId, req.params.roomId);
-  return { status: 204 };
-});
+route(
+  'leaveRoom',
+  'POST',
+  'rooms/{roomId}/leave',
+  async (req, p, ctx) => {
+    await chat.leaveRoom(store, p.userId, req.params.roomId);
+    ctx.extraOutputs.set(signalrOutput, [groupAction('remove', p.userId, req.params.roomId)]);
+    return { status: 204 };
+  },
+  { extraOutputs: [signalrOutput] },
+);
 
 route('roomMembers', 'GET', 'rooms/{roomId}/members', async (req) =>
   ok(await chat.roomMembers(store, req.params.roomId)),
