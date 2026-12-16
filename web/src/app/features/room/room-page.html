@@ -75,7 +75,7 @@
       <h2>Recent links</h2>
       <ul>
         @for (link of links(); track link) {
-          <li><a [href]="link" target="_blank" rel="noopener noreferrer">{{ link }}</a></li>
+          <li><a [href]="link" target="_blank" rel="noopener noreferrer" data-external>{{ link }}</a></li>
         } @empty {
           <li class="none">No links in the loaded messages.</li>
         }

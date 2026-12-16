@@ -1,31 +1,62 @@
-import { Component, DestroyRef, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injectable, effect, inject, signal, viewChild } from '@angular/core';
 
 const GUARDED = 'a[data-external], .markdown a[href]';
+
+/** What the reader is asked to open: a web address, or a file by its name. */
+export type OpenRequest = { url: string; file?: undefined } | { file: string; url?: undefined };
+
+/** Asks the reader before something posted opens in a new window. ExternalLinkGuard shows the question. */
+@Injectable({ providedIn: 'root' })
+export class LinkConfirm {
+  readonly asking = signal<OpenRequest | null>(null);
+  private answer?: (yes: boolean) => void;
+
+  /** Resolves inside the click on Open, so a window opened right after is not blocked as a pop-up. */
+  ask(request: OpenRequest): Promise<boolean> {
+    this.answer?.(false);
+    this.asking.set(request);
+    return new Promise((resolve) => (this.answer = resolve));
+  }
+
+  answered(yes: boolean) {
+    const answer = this.answer;
+    this.answer = undefined;
+    this.asking.set(null);
+    answer?.(yes);
+  }
+}
 
 /**
  * Asks before any link someone posted opens: links in rendered messages (.markdown) and links marked
  * data-external, such as link previews. Angular's [innerHTML] sanitizer drops data- attributes, so
  * message links are found by their container. Clicks, including middle clicks, wait for the reader.
+ * Files opened in a new window ask through LinkConfirm.
  */
 @Component({
   selector: 'app-external-link-guard',
   template: `
     <dialog #dialog aria-labelledby="external-link-title" (close)="closed()">
+      @let r = confirm.asking();
       <h2 id="external-link-title">Open external link?</h2>
-      <p>This link leaves ChatterBox and opens in a new window. Are you sure you want to go to <strong>{{ host() }}</strong>?</p>
-      <p class="url">{{ url() }}</p>
+      @if (r?.file) {
+        <p>This file opens outside ChatterBox in a new window. Are you sure you want to open it?</p>
+        <p class="url">{{ r?.file }}</p>
+      } @else {
+        <p>This link leaves ChatterBox and opens in a new window. Are you sure you want to go to <strong>{{ host(r?.url ?? '') }}</strong>?</p>
+        <p class="url">{{ r?.url }}</p>
+      }
       @if (legal()) {
-        <p class="legal" id="external-link-legal">
-          Links are posted by ChatterBox users. ChatterBox does not control, check or endorse external sites and is not
-          responsible for their content, availability, or privacy and security practices. You visit them at your own risk.
-          Be careful about entering passwords or personal details.
+        <p class="legal">
+          Links and files are posted by ChatterBox users. ChatterBox does not control, check or endorse them or external
+          sites and is not responsible for their content, availability, or privacy and security practices. You open them
+          at your own risk. Be careful about entering passwords or personal details.
         </p>
       } @else {
         <button type="button" class="link" (click)="legal.set(true)">Show legal notice</button>
       }
       <div class="actions">
         <button type="button" class="btn secondary" (click)="dialog.close()">Cancel</button>
-        <button type="button" class="btn" (click)="open()">Open link</button>
+        <button type="button" class="btn" (click)="open()">{{ r?.file ? 'Open file' : 'Open link' }}</button>
       </div>
     </dialog>
   `,
@@ -39,9 +70,8 @@ const GUARDED = 'a[data-external], .markdown a[href]';
   `,
 })
 export class ExternalLinkGuard {
+  protected readonly confirm = inject(LinkConfirm);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
-  protected readonly url = signal('');
-  protected readonly host = signal('');
   protected readonly legal = signal(false);
 
   constructor() {
@@ -52,6 +82,17 @@ export class ExternalLinkGuard {
       document.removeEventListener('click', held, true);
       document.removeEventListener('auxclick', held, true);
     });
+    effect(() => {
+      const dialog = this.dialog().nativeElement;
+      if (this.confirm.asking() && !dialog.open) {
+        this.legal.set(false);
+        dialog.showModal();
+      }
+    });
+  }
+
+  protected host(url: string) {
+    return URL.canParse(url) ? new URL(url).host || url : url;
   }
 
   private held(event: MouseEvent) {
@@ -60,19 +101,17 @@ export class ExternalLinkGuard {
     if (!link?.href) return;
     event.preventDefault();
     event.stopPropagation();
-    this.url.set(link.href);
-    this.host.set(URL.canParse(link.href) ? new URL(link.href).host || link.href : link.href);
-    this.legal.set(false);
-    const dialog = this.dialog().nativeElement;
-    if (!dialog.open) dialog.showModal();
+    const url = link.href;
+    void this.confirm.ask({ url }).then((yes) => yes && window.open(url, '_blank', 'noopener,noreferrer'));
   }
 
   protected open() {
-    window.open(this.url(), '_blank', 'noopener,noreferrer');
+    this.confirm.answered(true);
     this.dialog().nativeElement.close();
   }
 
+  /** Cancel, Escape, or closed after Open (already answered, so this does nothing). */
   protected closed() {
-    this.legal.set(false);
+    this.confirm.answered(false);
   }
 }

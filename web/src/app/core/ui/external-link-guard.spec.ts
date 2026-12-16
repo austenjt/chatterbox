@@ -2,7 +2,7 @@ import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MarkdownPipe } from '../../features/chat/markdown';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ExternalLinkGuard } from './external-link-guard';
+import { ExternalLinkGuard, LinkConfirm } from './external-link-guard';
 
 describe('ExternalLinkGuard', () => {
   afterEach(() => vi.restoreAllMocks());
@@ -24,7 +24,7 @@ describe('ExternalLinkGuard', () => {
     return { fixture, link, opened, element, dialog: element.querySelector('dialog')! };
   };
 
-  it('asks before a posted link opens, and opens it only when confirmed', () => {
+  it('asks before a posted link opens, and opens it only when confirmed', async () => {
     const { fixture, link, opened, element, dialog } = setup();
     const click = new MouseEvent('click', { bubbles: true, cancelable: true });
     link.dispatchEvent(click);
@@ -39,15 +39,18 @@ describe('ExternalLinkGuard', () => {
     expect(element.querySelector('.legal')?.textContent).toContain('not responsible');
 
     [...element.querySelectorAll('button')].find((b) => b.textContent === 'Open link')!.click();
+    await Promise.resolve();
     expect(opened).toHaveBeenCalledWith('https://a.example/page', '_blank', 'noopener,noreferrer');
     link.remove();
   });
 
-  it('does not open when cancelled', () => {
+  it('does not open when cancelled', async () => {
     const { fixture, link, opened, element, dialog } = setup();
     link.click();
     fixture.detectChanges();
     [...element.querySelectorAll('button')].find((b) => b.textContent === 'Cancel')!.click();
+    dialog.dispatchEvent(new Event('close'));
+    await Promise.resolve();
     expect(dialog.open).toBe(false);
     expect(opened).not.toHaveBeenCalled();
     link.remove();
@@ -72,5 +75,17 @@ describe('ExternalLinkGuard', () => {
     expect(click.defaultPrevented).toBe(true);
     expect(element.querySelector('dialog')!.open).toBe(true);
     expect(opened).not.toHaveBeenCalled();
+  });
+
+  it('asks before a file opens in a new window', async () => {
+    const { fixture, element, link } = setup();
+    link.remove();
+    const confirm = TestBed.inject(LinkConfirm);
+    const answer = confirm.ask({ file: 'report.pdf' });
+    fixture.detectChanges();
+    expect(element.querySelector('dialog')!.open).toBe(true);
+    expect(element.textContent).toContain('report.pdf');
+    [...element.querySelectorAll('button')].find((b) => b.textContent === 'Open file')!.click();
+    expect(await answer).toBe(true);
   });
 });

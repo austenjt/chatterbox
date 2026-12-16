@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { AttachmentInfo, ChatApi, errorText } from '../../core/api/chat.api';
+import { LinkConfirm } from '../../core/ui/external-link-guard';
 import { ChatStore } from '../chat/chat.store';
 import { Clock } from './clock';
 import { FileLinks } from './file-links';
@@ -88,6 +89,7 @@ export class AttachmentView {
 
   private readonly chat = inject(ChatApi);
   private readonly links = inject(FileLinks);
+  private readonly confirm = inject(LinkConfirm);
   private readonly clock = inject(Clock);
   private readonly messages = inject(ChatStore, { optional: true });
 
@@ -127,7 +129,9 @@ export class AttachmentView {
   }
 
   protected async open() {
-    // Opened now, while the click still counts, so the browser does not treat it as a pop-up.
+    // Asked first; the answer arrives inside the click on Open file.
+    if (!(await this.confirm.ask({ file: this.file().name }))) return;
+    // Opened now, while that click still counts, so the browser does not treat it as a pop-up.
     const tab = window.open('about:blank', '_blank');
     if (tab) tab.opener = null;
     await this.withLink('open', (url) => (tab ? (tab.location.href = url) : window.open(url, '_blank', 'noopener')));
