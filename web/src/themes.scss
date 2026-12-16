@@ -114,3 +114,102 @@
   --cb-sidebar-input: #2c1923;
   --cb-badge: #7f5a65;
 }
+
+:root[data-theme='midnight'] {
+  color-scheme: dark;
+  --cb-bg: #0f1724;
+  --cb-surface: #15202f;
+  --cb-text: #d9e4f0;
+  --cb-muted: #8da2b8;
+  --cb-border: #223146;
+  --cb-input-border: #34496a;
+  --cb-hover: #18263a;
+  --cb-accent: #0f7f8a;
+  --cb-link: #5fd4e0;
+  --cb-header-bg: linear-gradient(to right, #0b1a2e, #10394a);
+  --cb-header-text: #e6f4f8;
+  --cb-sidebar-bg: #0a111c;
+  --cb-sidebar-hover: #17263a;
+  --cb-sidebar-text: #bfd0e2;
+  --cb-sidebar-strong: #fff;
+  --cb-sidebar-muted: #7e93ab;
+  --cb-sidebar-input: #15202f;
+  --cb-badge: #2f5f78;
+  --cb-mention: #ffb070;
+  --cb-mention-bg: #33291f;
+  --cb-notice-bg: #3a3418;
+  --cb-danger: #ff8a80;
+  --cb-code-bg: #132033;
+  --cb-code-border: #26364d;
+  --cb-code-comment: #7f93a8;
+  --cb-code-keyword: #7fb8ff;
+  --cb-code-string: #8be0c4;
+  --cb-code-number: #f5a97f;
+  --cb-code-title: #e6cf7a;
+}
+
+:root[data-theme='nightshade'] {
+  color-scheme: dark;
+  --cb-bg: #1a1523;
+  --cb-surface: #221b2e;
+  --cb-text: #e6def0;
+  --cb-muted: #a596b8;
+  --cb-border: #352a45;
+  --cb-input-border: #4d3e63;
+  --cb-hover: #261e33;
+  --cb-accent: #8c3fc4;
+  --cb-link: #d39bff;
+  --cb-header-bg: linear-gradient(to right, #3a1d5c, #7a2358);
+  --cb-header-text: #fff;
+  --cb-sidebar-bg: #120e19;
+  --cb-sidebar-hover: #2a2038;
+  --cb-sidebar-text: #d6cbe4;
+  --cb-sidebar-strong: #fff;
+  --cb-sidebar-muted: #9786ab;
+  --cb-sidebar-input: #221b2e;
+  --cb-badge: #6a4f8a;
+  --cb-mention: #ff9fc8;
+  --cb-mention-bg: #3c2238;
+  --cb-notice-bg: #3d3420;
+  --cb-danger: #ff8a9a;
+  --cb-code-bg: #211a2c;
+  --cb-code-border: #3a2e4b;
+  --cb-code-comment: #8e80a3;
+  --cb-code-keyword: #ff8fc6;
+  --cb-code-string: #b5e88f;
+  --cb-code-number: #c9a6ff;
+  --cb-code-title: #f2c879;
+}
+
+:root[data-theme='ember'] {
+  color-scheme: dark;
+  --cb-bg: #1e1915;
+  --cb-surface: #26201b;
+  --cb-text: #ece2d6;
+  --cb-muted: #ab9a88;
+  --cb-border: #3a3028;
+  --cb-input-border: #54463a;
+  --cb-hover: #2b241e;
+  --cb-accent: #b8501a;
+  --cb-link: #ffb36b;
+  --cb-header-bg: linear-gradient(to right, #3a1e12, #7a3414);
+  --cb-header-text: #fff3e6;
+  --cb-sidebar-bg: #15110e;
+  --cb-sidebar-hover: #2e251e;
+  --cb-sidebar-text: #ddcfbf;
+  --cb-sidebar-strong: #fff;
+  --cb-sidebar-muted: #9e8c79;
+  --cb-sidebar-input: #26201b;
+  --cb-badge: #7a5a40;
+  --cb-mention: #ffc46b;
+  --cb-mention-bg: #43301b;
+  --cb-notice-bg: #433a1a;
+  --cb-danger: #ff8a7a;
+  --cb-code-bg: #241e19;
+  --cb-code-border: #3d332a;
+  --cb-code-comment: #9a8b7c;
+  --cb-code-keyword: #ff9d6b;
+  --cb-code-string: #c3d98a;
+  --cb-code-number: #8fc8e8;
+  --cb-code-title: #f0c96a;
+}

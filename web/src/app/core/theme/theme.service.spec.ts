@@ -5,9 +5,9 @@ import { THEMES, ThemeService } from './theme.service';
 describe('ThemeService', () => {
   beforeEach(() => localStorage.clear());
 
-  it('offers five schemes including dark, and remembers the choice', () => {
-    expect(THEMES).toHaveLength(5);
-    expect(THEMES.map((t) => t.id)).toContain('dark');
+  it('offers eight schemes including four dark ones, and remembers the choice', () => {
+    expect(THEMES).toHaveLength(8);
+    expect(THEMES.map((t) => t.id)).toEqual(expect.arrayContaining(['dark', 'midnight', 'nightshade', 'ember']));
     TestBed.inject(ThemeService).choose('forest');
     expect(document.documentElement.dataset['theme']).toBe('forest');
     TestBed.resetTestingModule();

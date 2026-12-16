@@ -7,6 +7,9 @@ export const THEMES = [
   { id: 'forest', name: 'Forest', swatch: '#4f7a3a' },
   { id: 'sunset', name: 'Sunset', swatch: 'linear-gradient(135deg, #7a2d4d, #d9661f)' },
   { id: 'dark', name: 'Dark', swatch: '#1b1e22' },
+  { id: 'midnight', name: 'Midnight', swatch: 'linear-gradient(135deg, #0b1a2e, #0f7f8a)' },
+  { id: 'nightshade', name: 'Nightshade', swatch: 'linear-gradient(135deg, #1a1523, #8c3fc4)' },
+  { id: 'ember', name: 'Ember', swatch: 'linear-gradient(135deg, #1e1915, #b8501a)' },
 ] as const;
 
 export type ThemeId = (typeof THEMES)[number]['id'];
