@@ -27,9 +27,8 @@ Subscription `6a88da8f-a3ab-49f5-92b7-097a0c5e2a39`, resource group `chatterbox-
 | SignalR | `cb-dev-signalr-d5proe` | Free, serverless mode | `infra/main.bicep` |
 | Storage (Functions host and deployment package) | `cbd5proe6k4qoy2` | Standard LRS | `infra/main.bicep` |
 | Managed identity | `cb-dev-id` | | `infra/main.bicep` |
-| Application Insights, Log Analytics | `cb-dev-ai`, `cb-dev-logs` | 30 days kept, 0.5 GB daily cap | `infra/main.bicep` |
-| Alerts, budget, workbook | `cb-alerts` and others | | `infra/monitoring.bicep` |
-| Policy: deny new Log Analytics workspaces | `cb-deny-extra-log-analytics` | only `cb-dev-logs` allowed | `infra/policy.bicep` |
+| Alerts and budget | `cb-alerts` and others | | `infra/monitoring.bicep` |
+| Policy: deny Log Analytics and Application Insights | `cb-deny-extra-log-analytics` | no exceptions | `infra/policy.bicep` |
 | Entra External ID tenant | `chatterboxim.onmicrosoft.com` | | set up by hand |
 
 The Function App signs in to Storage, Cosmos DB and SignalR with the managed identity. `main.bicep` grants it **Storage Blob Data Owner**, **Cosmos DB Built-in Data Contributor** and **SignalR Service Owner**.
@@ -58,12 +57,11 @@ In Azure these are app settings written by `infra/main.bicep`. Locally they are 
 | `AzureWebJobsStorage__accountName`, `__credential`, `__clientId` | Azure | Functions host storage, by identity |
 | `AzureWebJobsStorage` | local | `UseDevelopmentStorage=true` (Azurite) |
 | `FUNCTIONS_WORKER_RUNTIME` | local | `node` (Azure sets the runtime in `functionAppConfig`) |
-| `APPLICATIONINSIGHTS_CONNECTION_STRING` | Azure | Telemetry |
 | `Host.CORS` | local | `http://localhost:4200` |
 
 **Deploying `main.bicep` replaces the Function App's app settings and CORS list.** Make lasting changes in the template, not in the portal.
 
-Other API configuration: `api/host.json` (logging, extension bundle 4.x) and `api/src/lib/rate-limit.ts` (per-user limits).
+Other API configuration: `api/host.json` (extension bundle 4.x) and `api/src/lib/rate-limit.ts` (per-user limits).
 
 ### Web settings
 
@@ -141,13 +139,11 @@ Monitoring is deployed separately. Give your own address and keep it out of the 
 az deployment group create --subscription 6a88da8f-a3ab-49f5-92b7-097a0c5e2a39 -g chatterbox-rg --name cb-monitoring --template-file infra/monitoring.bicep --parameters alertEmail=YOU@example.com
 ```
 
-A cost guardrail policy refuses any Log Analytics workspace in `chatterbox-rg` other than `cb-dev-logs`, which Application Insights needs. It is deployed at subscription scope, which needs rights to create policy definitions:
+A cost guardrail policy refuses every Log Analytics workspace and Application Insights component in `chatterbox-rg`, so the API runs without telemetry. It is deployed at subscription scope, which needs rights to create policy definitions:
 
 ```bash
 az deployment sub create --subscription 6a88da8f-a3ab-49f5-92b7-097a0c5e2a39 -l eastus --name cb-policy --template-file infra/policy.bicep
 ```
-
-If you ever rename the workspace in `main.bicep`, change `allowedWorkspaceName` in `infra/policy.bicep` first, or the deployment is refused.
 
 `azure.yaml` describes the two services for the Azure Developer CLI; the release procedure above does not use it.
 
@@ -160,7 +156,7 @@ The repository is written for the existing deployment. For another one:
 3. Update every value under "Values repeated in more than one file" from the deployment's resources.
 4. Run both deploy scripts.
 5. Add the new web origins' redirect URIs to the app registration.
-6. Deploy `monitoring.bicep`, overriding `appInsightsName`, `signalrName`, `cosmosAccountName` and `budgetStart`.
+6. Deploy `monitoring.bicep`, overriding `signalrName`, `cosmosAccountName` and `budgetStart`.
 
 ## Domain
 

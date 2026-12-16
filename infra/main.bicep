@@ -11,18 +11,8 @@ param entraClientId string = '55d73195-c930-4dbd-80f7-b910f444acf6'
 var token = toLower(uniqueString(subscription().id, resourceGroup().id, environmentName))
 var prefix = 'cb-${environmentName}'
 
-resource logs 'Microsoft.OperationalInsights/workspaces@2023-09-01' = {
-  name: '${prefix}-logs'
-  location: location
-  properties: { sku: { name: 'PerGB2018' }, retentionInDays: 30, workspaceCapping: { dailyQuotaGb: json('0.5') } }
-}
-
-resource appInsights 'Microsoft.Insights/components@2020-02-02' = {
-  name: '${prefix}-ai'
-  location: location
-  kind: 'web'
-  properties: { Application_Type: 'web', WorkspaceResourceId: logs.id }
-}
+// No Log Analytics workspace and no Application Insights, to rule out log ingestion costs.
+// infra/policy.bicep refuses both in chatterbox-rg.
 
 resource storage 'Microsoft.Storage/storageAccounts@2023-05-01' = {
   name: 'cb${take(token, 20)}'
@@ -160,7 +150,6 @@ resource func 'Microsoft.Web/sites@2024-04-01' = {
         { name: 'AzureWebJobsStorage__accountName', value: storage.name }
         { name: 'AzureWebJobsStorage__credential', value: 'managedidentity' }
         { name: 'AzureWebJobsStorage__clientId', value: identity.properties.clientId }
-        { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', value: appInsights.properties.ConnectionString }
         { name: 'COSMOS_ENDPOINT', value: cosmos.properties.documentEndpoint }
         { name: 'COSMOS_DATABASE', value: 'chatterbox' }
         { name: 'COSMOS__accountEndpoint', value: cosmos.properties.documentEndpoint }

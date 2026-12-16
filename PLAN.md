@@ -182,7 +182,7 @@ E2E in CI stubs the auth service and token verification in a test-only configura
 | Functions | Flex Consumption (scale-to-zero, free grant) | $0–5 |
 | Cosmos DB | Serverless (per-RU and storage) | $1–10 |
 | SignalR Service | Free tier (20 connections, 20k messages a day); Standard (about $49/unit) if outgrown | $0 / $49 |
-| App Insights and Log Analytics | Pay-as-you-go with a daily cap | $0–5 |
+| App Insights and Log Analytics | Removed 2026-12-16; refused by policy | $0 |
 | Storage | Negligible | <$1 |
 
 SignalR is the main fixed production cost. Alternative: Azure Web PubSub (similar serverless model).

@@ -8,7 +8,7 @@ There is one environment, **production**. Some Azure resource names contain `dev
 | API | https://cb-dev-api-d5proe.azurewebsites.net/api (Function App `cb-dev-api-d5proe`) |
 | Data | Cosmos DB `chatterboxim-cosmos`, database `chatterbox` |
 | Live updates | SignalR `cb-dev-signalr-d5proe` (Free: 20 connections, 20k messages a day) |
-| Logs | Application Insights `cb-dev-ai`; workbook "ChatterBox production" |
+| Logs | None kept in Azure. There is no Log Analytics or Application Insights, and a policy refuses them (cost guardrail) |
 | Azure | subscription `6a88da8f-a3ab-49f5-92b7-097a0c5e2a39`, resource group `chatterbox-rg` |
 
 ## Deploy
@@ -63,14 +63,15 @@ Defined in `infra/monitoring.bicep`, emailed to the address given when deploying
 
 | Alert | Fires when | First look |
 |---|---|---|
-| `cb-server-errors` | 5 or more 5xx responses in 15 minutes | Application Insights, Failures |
-| `cb-database-usage` | over 50,000 request units in 15 minutes | workbook; a caller hammering a route |
+| `cb-database-usage` | over 50,000 request units in 15 minutes | Cosmos DB Metrics in the portal; a caller hammering a route |
 | `cb-live-connections` | more than 16 live connections | Free SignalR stops at 20; move to Standard (paid) |
 | `cb-monthly` (budget) | 80% and 100% of $10 in a month | Cost Management; a budget only warns, it stops nothing |
 
 ```bash
 az deployment group create --subscription 6a88da8f-a3ab-49f5-92b7-097a0c5e2a39 -g chatterbox-rg --name cb-monitoring --template-file infra/monitoring.bicep --parameters alertEmail=YOU@example.com
 ```
+
+There is no alert on API errors: Flex Consumption has no free 5xx metric, and log-based alerts would need Application Insights. To investigate a problem, reproduce it with a local copy of the API (see the README), which prints its logs to the terminal, or check the Function App's Metrics (executions, memory, instances) in the portal.
 
 ## Backups
 Cosmos DB uses periodic backup: every 4 hours, kept for **8 hours**. A restore is requested through Azure support. For longer or self-service recovery, switch the account to continuous backup (a one-way change with its own cost).
