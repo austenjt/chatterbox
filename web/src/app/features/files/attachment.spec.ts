@@ -20,7 +20,7 @@ describe('AttachmentView', () => {
     const text = render({ ...pdf, expiresAt: new Date(Date.now() + 3 * 3_600_000 + 60_000).toISOString() });
     expect(text).toContain('report.pdf');
     expect(text).toContain('Download');
-    expect(text).toContain('Removes in 3 hours');
+    expect(text).toContain('Expires in 3 hours');
   });
 
   it('shows a placeholder once the file is removed', () => {

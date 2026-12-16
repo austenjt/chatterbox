@@ -40,11 +40,11 @@ import { endingSoon, fileIcon, formatSize, isGone, isImage, removedText, timeLef
             type="button"
             class="left"
             [class.soon]="soon()"
-            [title]="'Removes ' + (a.expiresAt | date: 'EEEE, MMM d, y, h:mm a')"
+            [title]="'Expires ' + (a.expiresAt | date: 'EEEE, MMM d, y, h:mm a')"
             [attr.aria-expanded]="exact()"
             (click)="exact.set(!exact())"
           >
-            ⏳ Removes {{ exact() ? 'on ' + (a.expiresAt | date: 'MMM d, h:mm a') : left() }}
+            ⏳ Expires {{ exact() ? 'on ' + (a.expiresAt | date: 'MMM d, h:mm a') : left() }}
           </button>
           @if (canRemove() && !pending()) {
             @if (confirming()) {

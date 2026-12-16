@@ -34,7 +34,7 @@ export interface Outgoing {
           <button type="button" class="link" aria-label="Remove attached file" [disabled]="uploading()" (click)="clearFile()">✕</button>
         </span>
         <label>
-          Removes after
+          Expires after
           <select [value]="lifetime()" [disabled]="uploading()" (change)="setLifetime($any($event.target).value)">
             @for (l of lifetimes; track l.value) {
               <option [value]="l.value" [selected]="l.value === lifetime()">{{ l.label }}</option>
