@@ -16,8 +16,8 @@ export interface FileStore {
   delete(path: string): Promise<void>;
   /** Deletes every file whose path starts with the prefix. */
   deleteAll(prefix: string): Promise<void>;
-  /** A read-only link to one file, valid for the given minutes. */
-  link(path: string, minutes: number): Promise<string>;
+  /** A read-only link to one file, valid for the given minutes, optionally overriding how the browser treats it. */
+  link(path: string, minutes: number, contentDisposition?: string): Promise<string>;
 }
 
 export const CONTAINER = 'attachments';
@@ -76,15 +76,15 @@ export const blobFiles: FileStore = {
     const client = blobs();
     for await (const blob of client.listBlobsFlat({ prefix })) await this.delete(blob.name);
   },
-  async link(path, minutes) {
+  async link(path, minutes, contentDisposition) {
     const client = blobs();
     const blob = client.getBlobClient(path);
     const expiresOn = new Date(Date.now() + minutes * 60_000);
     const permissions = BlobSASPermissions.parse('r');
-    if (client.credential instanceof StorageSharedKeyCredential) return blob.generateSasUrl({ permissions, expiresOn });
+    if (client.credential instanceof StorageSharedKeyCredential) return blob.generateSasUrl({ permissions, expiresOn, contentDisposition });
     const service = new BlobServiceClient(client.url.replace(/\/[^/]+$/, ''), client.credential);
     const sas = generateBlobSASQueryParameters(
-      { containerName: CONTAINER, blobName: path, permissions, expiresOn, protocol: SASProtocol.Https },
+      { containerName: CONTAINER, blobName: path, permissions, expiresOn, protocol: SASProtocol.Https, contentDisposition },
       await delegationKey(service),
       client.accountName,
     );
@@ -102,6 +102,7 @@ export function memoryFiles(): FileStore & { stored: Map<string, { data: Uint8Ar
     deleteAll: async (prefix) => {
       for (const path of [...stored.keys()]) if (path.startsWith(prefix)) stored.delete(path);
     },
-    link: async (path, minutes) => `https://files.test/${path}?minutes=${minutes}`,
+    link: async (path, minutes, contentDisposition) =>
+      `https://files.test/${path}?minutes=${minutes}${contentDisposition ? `&rscd=${encodeURIComponent(contentDisposition)}` : ''}`,
   };
 }

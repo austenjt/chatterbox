@@ -5,7 +5,7 @@ import { AttachmentInfo, ChatApi, errorText } from '../../core/api/chat.api';
 import { ChatStore } from '../chat/chat.store';
 import { Clock } from './clock';
 import { FileLinks } from './file-links';
-import { endingSoon, fileIcon, formatSize, isGone, isImage, removedText, timeLeft } from './file-format';
+import { endingSoon, fileIcon, formatSize, isGone, isImage, opensInBrowser, removedText, timeLeft } from './file-format';
 
 /** A file on a message: a thumbnail or a download card with its countdown, or a placeholder once removed. */
 @Component({
@@ -32,9 +32,10 @@ import { endingSoon, fileIcon, formatSize, isGone, isImage, removedText, timeLef
         }
         <p class="meta">
           @if (!pending()) {
-            <button type="button" class="link" [disabled]="busy()" (click)="image() ? open() : download()">
-              {{ image() ? 'Open' : 'Download' }}
-            </button>
+            @if (openable()) {
+              <button type="button" class="link" [disabled]="busy()" (click)="open()" title="Opens in a new tab">Open in browser</button>
+            }
+            <button type="button" class="link" [disabled]="busy()" (click)="download()">Download</button>
           }
           <button
             type="button"
@@ -99,6 +100,7 @@ export class AttachmentView {
   protected readonly size = computed(() => formatSize(this.file().size));
   protected readonly icon = computed(() => fileIcon(this.file().contentType));
   protected readonly image = computed(() => isImage(this.file().contentType));
+  protected readonly openable = computed(() => opensInBrowser(this.file().contentType));
   protected readonly url = signal<string | null>(null);
   protected readonly exact = signal(false);
   protected readonly confirming = signal(false);
@@ -109,7 +111,7 @@ export class AttachmentView {
     effect(() => {
       const { id } = this.file();
       if (!this.image() || this.pending() || this.gone()) return;
-      void this.links.get(this.roomId(), id).then(
+      void this.links.get(this.roomId(), id, 'open').then(
         (url) => this.file().id === id && this.url.set(url),
         () => undefined,
       );
@@ -121,20 +123,20 @@ export class AttachmentView {
     const { id } = this.file();
     this.links.forget(id);
     this.url.set(null);
-    if (!this.gone()) void this.links.get(this.roomId(), id).then((url) => this.url.set(url), () => undefined);
+    if (!this.gone()) void this.links.get(this.roomId(), id, 'open').then((url) => this.url.set(url), () => undefined);
   }
 
   protected async open() {
     // Opened now, while the click still counts, so the browser does not treat it as a pop-up.
     const tab = window.open('about:blank', '_blank');
     if (tab) tab.opener = null;
-    await this.withLink((url) => (tab ? (tab.location.href = url) : window.open(url, '_blank', 'noopener')));
+    await this.withLink('open', (url) => (tab ? (tab.location.href = url) : window.open(url, '_blank', 'noopener')));
     if (this.error()) tab?.close();
   }
 
   protected download() {
     // The file is stored to download, not to show, so following the link saves it.
-    return this.withLink((url) => {
+    return this.withLink('download', (url) => {
       const a = document.createElement('a');
       a.href = url;
       a.rel = 'noopener';
@@ -157,11 +159,11 @@ export class AttachmentView {
     }
   }
 
-  private async withLink(use: (url: string) => void) {
+  private async withLink(mode: 'open' | 'download', use: (url: string) => void) {
     this.busy.set(true);
     this.error.set(null);
     try {
-      use(await this.links.get(this.roomId(), this.file().id));
+      use(await this.links.get(this.roomId(), this.file().id, mode));
     } catch (err) {
       this.error.set(errorText(err));
     } finally {

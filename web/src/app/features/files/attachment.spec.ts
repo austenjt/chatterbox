@@ -20,7 +20,14 @@ describe('AttachmentView', () => {
     const text = render({ ...pdf, expiresAt: new Date(Date.now() + 3 * 3_600_000 + 60_000).toISOString() });
     expect(text).toContain('report.pdf');
     expect(text).toContain('Download');
+    expect(text).toContain('Open in browser');
     expect(text).toContain('Expires in 3 hours');
+  });
+
+  it('only downloads files the browser should not open', () => {
+    const text = render({ ...pdf, name: 'all.zip', contentType: 'application/zip', expiresAt: new Date(Date.now() + 3_600_000 * 2).toISOString() });
+    expect(text).toContain('Download');
+    expect(text).not.toContain('Open in browser');
   });
 
   it('shows a placeholder once the file is removed', () => {

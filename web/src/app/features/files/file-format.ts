@@ -36,6 +36,9 @@ export const endingSoon = (ms: number) => ms < HOUR;
 
 export const isImage = (contentType: string) => /^image\/(jpeg|png|gif|webp)$/.test(contentType);
 
+/** What the browser can show by itself. The server decides again, and never lets HTML or SVG open. */
+export const opensInBrowser = (contentType: string) => isImage(contentType) || contentType === 'application/pdf';
+
 /** Removed for good, or past its time and waiting for the server to catch up. */
 export const isGone = (a: AttachmentInfo, now: number) => !!a.removedAt || Date.parse(a.expiresAt) <= now;
 

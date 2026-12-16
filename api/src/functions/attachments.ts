@@ -29,7 +29,9 @@ route(
   'attachmentLink',
   'GET',
   'rooms/{roomId}/attachments/{id}/link',
-  async (req, p) => ok(await attachments.link(store, files, p.userId, req.params.roomId, req.params.id)),
+  async (req, p) => ok(
+      await attachments.link(store, files, p.userId, req.params.roomId, req.params.id, attachments.linkQuery.parse(Object.fromEntries(req.query))),
+    ),
   { limit: limits.link },
 );
 

@@ -8,8 +8,9 @@ export class FileLinks {
   private readonly chat = inject(ChatApi);
   private readonly links = new Map<string, Promise<{ url: string; until: number }>>();
 
-  async get(roomId: string, id: string): Promise<string> {
-    const held = this.links.get(id);
+  async get(roomId: string, id: string, mode: 'open' | 'download'): Promise<string> {
+    const key = `${id}:${mode}`;
+    const held = this.links.get(key);
     if (held) {
       try {
         const link = await held;
@@ -18,13 +19,14 @@ export class FileLinks {
         // Ask again below.
       }
     }
-    const next = firstValueFrom(this.chat.fileLink(roomId, id)).then((l) => ({ url: l.url, until: Date.parse(l.expiresAt) }));
-    this.links.set(id, next);
-    next.catch(() => this.links.delete(id));
+    const next = firstValueFrom(this.chat.fileLink(roomId, id, mode)).then((l) => ({ url: l.url, until: Date.parse(l.expiresAt) }));
+    this.links.set(key, next);
+    next.catch(() => this.links.delete(key));
     return (await next).url;
   }
 
   forget(id: string) {
-    this.links.delete(id);
+    this.links.delete(`${id}:open`);
+    this.links.delete(`${id}:download`);
   }
 }

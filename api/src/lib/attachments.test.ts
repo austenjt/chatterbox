@@ -78,10 +78,10 @@ describe('attachments', () => {
 
   it('gives members a short download link, and nobody one after removal', async () => {
     const a = await upload('report.pdf', pdf());
-    expect((await attachments.link(store, files, 'bob', room, a.id, now)).url).toContain(a.id);
-    await expect(attachments.link(store, files, 'eve', room, a.id, now)).rejects.toMatchObject({ status: 403 });
+    expect((await attachments.link(store, files, 'bob', room, a.id, undefined, now)).url).toContain(a.id);
+    await expect(attachments.link(store, files, 'eve', room, a.id, undefined, now)).rejects.toMatchObject({ status: 403 });
     await attachments.removeEarly(store, files, 'ann', room, a.id, now);
-    await expect(attachments.link(store, files, 'bob', room, a.id, now)).rejects.toMatchObject({ status: 404 });
+    await expect(attachments.link(store, files, 'bob', room, a.id, undefined, now)).rejects.toMatchObject({ status: 404 });
   });
 
   it('removes expired files, shows the message as removed and frees the space exactly once', async () => {
@@ -120,6 +120,17 @@ describe('attachments', () => {
     await attachments.sweepAttachments(store, files, now + 2 * 3_600_000, (id) => errors.push(id));
     expect(errors).toHaveLength(1);
     expect((await store.listAttachments(room)).length).toBe(1);
+  });
+
+  it('opens images and PDFs in the browser, and only downloads anything else', async () => {
+    const report = await upload('report.pdf', pdf());
+    const zip = new Uint8Array(100);
+    zip.set([0x50, 0x4b, 0x03, 0x04]);
+    const archive = await upload('all.zip', zip);
+    const url = async (id: string, mode: 'open' | 'download') => decodeURIComponent((await attachments.link(store, files, 'bob', room, id, { mode }, now)).url);
+    expect(await url(report.id, 'open')).toContain('rscd=inline;');
+    expect(await url(report.id, 'download')).toContain('rscd=attachment;');
+    expect(await url(archive.id, 'open')).toContain('rscd=attachment;');
   });
 
   it('lets the sender and moderators remove a file early, but not other members', async () => {

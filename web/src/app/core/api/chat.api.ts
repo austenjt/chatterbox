@@ -110,8 +110,8 @@ export class ChatApi {
   roomFiles(roomId: string) {
     return this.http.get<RoomFiles>(api(`/rooms/${roomId}/attachments`));
   }
-  fileLink(roomId: string, id: string) {
-    return this.http.get<FileLink>(api(`/rooms/${roomId}/attachments/${id}/link`));
+  fileLink(roomId: string, id: string, mode: 'open' | 'download') {
+    return this.http.get<FileLink>(api(`/rooms/${roomId}/attachments/${id}/link`), { params: { mode } });
   }
   removeFile(roomId: string, id: string) {
     return this.http.delete<Message | null>(api(`/rooms/${roomId}/attachments/${id}`));

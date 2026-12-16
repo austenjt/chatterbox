@@ -58,6 +58,9 @@ export const FILE_TYPES: Record<string, FileType> = {
   zip: download('application/zip', zip),
 };
 
+/** Types a browser can show safely by itself: images and PDF. Never HTML or SVG, which could run script. */
+export const opensInBrowser = (contentType: string) => /^image\/(jpeg|png|gif|webp)$/.test(contentType) || contentType === 'application/pdf';
+
 export const extensionOf = (name: string) => /\.([a-z0-9]{1,5})$/i.exec(name)?.[1].toLowerCase() ?? '';
 
 /** The type a file is stored as, decided by its name and its first bytes, never by what the browser said. */

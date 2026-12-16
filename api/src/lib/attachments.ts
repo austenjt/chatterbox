@@ -2,7 +2,7 @@ import { monotonicFactory } from 'ulid';
 import { z } from 'zod';
 import { Attachment, AttachmentInfo, Message, RemovedReason } from '../models/chat';
 import { ChatStore, findRoom, requireMember } from './chat';
-import { disposition, fileType } from './file-types';
+import { disposition, fileType, opensInBrowser } from './file-types';
 import { FileStore } from './files';
 import { HttpError } from './http';
 import { publicMessage } from './messages';
@@ -93,12 +93,26 @@ export async function upload(
   return stored;
 }
 
-/** A short-lived download link for a member. */
-export async function link(store: ChatStore, files: FileStore, userId: string, roomId: string, id: string, now = Date.now()) {
+export const linkQuery = z.object({ mode: z.enum(['open', 'download']).default('download') });
+
+/** A short-lived link for a member: to save the file, or to view it in the browser where that is safe. */
+export async function link(
+  store: ChatStore,
+  files: FileStore,
+  userId: string,
+  roomId: string,
+  id: string,
+  { mode }: z.output<typeof linkQuery> = { mode: 'download' },
+  now = Date.now(),
+) {
   await requireMember(store, userId, roomId);
   const attachment = await store.getAttachment(roomId, id);
   if (!attachment || attachment.expiresAt <= new Date(now).toISOString()) throw new HttpError(404, 'That file was removed');
-  return { url: await files.link(blobPath(attachment), LINK_MINUTES), expiresAt: new Date(now + LINK_MINUTES * 60_000).toISOString() };
+  const inline = mode === 'open' && opensInBrowser(attachment.contentType);
+  return {
+    url: await files.link(blobPath(attachment), LINK_MINUTES, disposition(attachment.name, inline)),
+    expiresAt: new Date(now + LINK_MINUTES * 60_000).toISOString(),
+  };
 }
 
 /** The room's files that are in the chat, and how much space they take. */
