@@ -29,6 +29,7 @@ Subscription `6a88da8f-a3ab-49f5-92b7-097a0c5e2a39`, resource group `chatterbox-
 | Managed identity | `cb-dev-id` | | `infra/main.bicep` |
 | Application Insights, Log Analytics | `cb-dev-ai`, `cb-dev-logs` | 30 days kept, 0.5 GB daily cap | `infra/main.bicep` |
 | Alerts, budget, workbook | `cb-alerts` and others | | `infra/monitoring.bicep` |
+| Policy: deny new Log Analytics workspaces | `cb-deny-extra-log-analytics` | only `cb-dev-logs` allowed | `infra/policy.bicep` |
 | Entra External ID tenant | `chatterboxim.onmicrosoft.com` | | set up by hand |
 
 The Function App signs in to Storage, Cosmos DB and SignalR with the managed identity. `main.bicep` grants it **Storage Blob Data Owner**, **Cosmos DB Built-in Data Contributor** and **SignalR Service Owner**.
@@ -137,6 +138,14 @@ Monitoring is deployed separately. Give your own address and keep it out of the 
 ```bash
 az deployment group create --subscription 6a88da8f-a3ab-49f5-92b7-097a0c5e2a39 -g chatterbox-rg --name cb-monitoring --template-file infra/monitoring.bicep --parameters alertEmail=YOU@example.com
 ```
+
+A cost guardrail policy refuses any Log Analytics workspace in `chatterbox-rg` other than `cb-dev-logs`, which Application Insights needs. It is deployed at subscription scope, which needs rights to create policy definitions:
+
+```bash
+az deployment sub create --subscription 6a88da8f-a3ab-49f5-92b7-097a0c5e2a39 -l eastus --name cb-policy --template-file infra/policy.bicep
+```
+
+If you ever rename the workspace in `main.bicep`, change `allowedWorkspaceName` in `infra/policy.bicep` first, or the deployment is refused.
 
 `azure.yaml` describes the two services for the Azure Developer CLI; the release procedure above does not use it.
 
