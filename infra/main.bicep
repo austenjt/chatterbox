@@ -95,16 +95,18 @@ resource cosmosContainers 'Microsoft.DocumentDB/databaseAccounts/sqlDatabases/co
   parent: db
   name: c.name
   properties: {
-    resource: {
-      id: c.name
-      partitionKey: { paths: [c.pk], kind: 'Hash' }
-      defaultTtl: c.?ttl
-      indexingPolicy: c.name == 'messages' ? {
-        indexingMode: 'consistent'
-        includedPaths: [{ path: '/*' }]
-        excludedPaths: [{ path: '/text/?' }, { path: '/"_etag"/?' }]
-      } : null
-    }
+    // Cosmos now rejects an explicit null defaultTtl or indexingPolicy, so each is sent only when set.
+    resource: union(
+      { id: c.name, partitionKey: { paths: [c.pk], kind: 'Hash' } },
+      contains(c, 'ttl') ? { defaultTtl: c.ttl } : {},
+      c.name == 'messages' ? {
+        indexingPolicy: {
+          indexingMode: 'consistent'
+          includedPaths: [{ path: '/*' }]
+          excludedPaths: [{ path: '/text/?' }, { path: '/"_etag"/?' }]
+        }
+      } : {}
+    )
   }
 }]
 
