@@ -16,18 +16,19 @@ export const historyQuery = z
   .object({ before: ulid.optional(), after: ulid.optional(), limit: z.coerce.number().int().min(1).max(100).default(50) })
   .refine((q) => !(q.before && q.after), 'use either before or after');
 
-const text = z
-  .string()
-  .refine((t) => t.trim().length > 0, 'is empty')
-  .refine((t) => Buffer.byteLength(t) <= MAX_BYTES, 'is over 4 KB');
+const anyText = z.string().refine((t) => Buffer.byteLength(t) <= MAX_BYTES, 'is over 4 KB');
+const text = anyText.refine((t) => t.trim().length > 0, 'is empty');
 
-export const newMessage = z.object({ id: ulid.optional(), text });
+/** Text may be left out when the message carries a file. */
+export const newMessage = z
+  .object({ id: ulid.optional(), text: anyText.default(''), attachmentId: ulid.optional() })
+  .refine((m) => m.attachmentId || m.text.trim().length > 0, { message: 'is empty', path: ['text'] });
 export const editedMessage = z.object({ text });
 
 /** A message as clients see it, without database bookkeeping. */
 export function publicMessage(m: Message): Message {
-  const { id, roomId, userId, author, createdAt, mentions, editedAt, deletedAt, clientId } = m;
-  return { id, roomId, userId, author, text: m.text, createdAt, mentions, editedAt, deletedAt, clientId };
+  const { id, roomId, userId, author, createdAt, mentions, editedAt, deletedAt, clientId, attachment } = m;
+  return { id, roomId, userId, author, text: m.text, createdAt, mentions, editedAt, deletedAt, clientId, attachment };
 }
 
 /** Stores a message. Sending the same client id again returns the stored message. */
@@ -52,6 +53,7 @@ export async function sendMessage(
   // Ids order the history, so a client's id is only trusted when its clock roughly agrees.
   const usable = input.id && Math.abs(decodeTime(input.id) - now) <= MAX_CLOCK_SKEW_MS;
   const id = usable ? input.id! : nextId(now);
+  const attachment = input.attachmentId ? await claimAttachment(store, userId, roomId, input.attachmentId, id, now) : undefined;
   const message: Message = {
     id,
     roomId,
@@ -61,6 +63,7 @@ export async function sendMessage(
     mentions: await resolveMentions(store, roomId, userId, input.text),
     createdAt: new Date(now).toISOString(),
     ...(input.id && input.id !== id ? { clientId: input.id } : {}),
+    ...(attachment ? { attachment } : {}),
   };
   if (await store.createMessage(message)) {
     // The room may have closed, and been emptied, while this was being written.
@@ -75,6 +78,21 @@ export async function sendMessage(
   const raced = await stored(id);
   if (raced) return publicMessage(raced);
   throw new HttpError(409, 'That message id is taken');
+}
+
+/** Ties an uploaded file to the message about to be stored. A file belongs to one message only. */
+async function claimAttachment(store: ChatStore, userId: string, roomId: string, attachmentId: string, messageId: string, now: number) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const a = await store.getAttachment(roomId, attachmentId);
+    if (!a || a.userId !== userId) throw new HttpError(404, 'That file is not available. Attach it again');
+    if (a.expiresAt <= new Date(now).toISOString()) throw new HttpError(410, 'That file has expired. Attach it again');
+    if (a.messageId && a.messageId !== messageId) throw new HttpError(409, 'That file was already sent');
+    if (a.messageId || (await store.replaceAttachment({ ...a, messageId }))) {
+      const { id, name, size, contentType, expiresAt } = a;
+      return { id, name, size, contentType, expiresAt };
+    }
+  }
+  throw new HttpError(409, 'The file changed, try again');
 }
 
 export async function messageHistory(
@@ -130,8 +148,19 @@ export async function deleteMessage(store: ChatStore, userId: string, roomId: st
   const allowed = async (m: Message, caller: Membership) => {
     if (m.userId !== userId) await requireAuthority(store, caller, m.userId);
   };
+  const at = new Date(now).toISOString();
   const deleted = await changeMessage(store, userId, roomId, id, allowed, async (m) =>
-    m.deletedAt ? undefined : { ...m, text: '', mentions: [], deletedAt: new Date(now).toISOString() },
+    m.deletedAt
+      ? undefined
+      : {
+          ...m,
+          text: '',
+          mentions: [],
+          deletedAt: at,
+          ...(m.attachment && !m.attachment.removedAt
+            ? { attachment: { ...m.attachment, removedAt: at, removedReason: m.userId === userId ? ('sender' as const) : ('moderator' as const) } }
+            : {}),
+        },
   );
   for (const report of await store.listReports(roomId)) {
     if (report.messageId === id) await store.deleteReport(roomId, report.id);

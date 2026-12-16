@@ -7,7 +7,7 @@ import { ChatApi, Member, RoomDetails, api, errorText, joinRefusal } from '../..
 import { RoomsStore } from '../../core/api/rooms.store';
 import { SignalRService } from '../../core/realtime/signalr.service';
 import { ChatStore } from '../chat/chat.store';
-import { Composer } from '../chat/composer';
+import { Composer, Outgoing } from '../chat/composer';
 import { MessageList } from '../chat/message-list';
 import { ReadMarker } from '../chat/read-marker';
 import { linksIn } from '../chat/links';
@@ -93,9 +93,9 @@ export class RoomPage {
     if (window.innerWidth <= 900) this.panelOpen.set(false);
   }
 
-  protected send(text: string) {
+  protected send({ text, attachment }: Outgoing) {
     const me = this.store.me;
-    if (me.hasValue()) this.messages.send(text, me.value());
+    if (me.hasValue()) this.messages.send(text, me.value(), attachment);
   }
 
   protected refresh() {

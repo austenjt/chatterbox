@@ -18,10 +18,11 @@ export interface Room {
   isPublic?: boolean; // absent means public: listed for people who are not in it
   acceptsMembers?: boolean; // absent means yes
   maxMembers?: number | null; // absent or null means no limit
+  attachmentsAllowed?: boolean; // absent means yes
 }
 
 /** A room as shown on its page, with its settings spelled out. */
-export type RoomDetails = Room & { isPublic: boolean; acceptsMembers: boolean; maxMembers: number | null };
+export type RoomDetails = Room & { isPublic: boolean; acceptsMembers: boolean; maxMembers: number | null; attachmentsAllowed: boolean };
 
 export interface Membership {
   id: string; // roomId
@@ -53,6 +54,7 @@ export interface Message {
   mentions?: string[]; // user ids, decided by the server
   editedAt?: string;
   deletedAt?: string; // text and mentions are emptied
+  attachment?: AttachmentInfo;
   _etag?: string;
   /** The sender's proposed id, kept only when the server had to assign another one. */
   clientId?: string;
@@ -90,4 +92,43 @@ export interface Report {
   reason: string;
   reporterId: string;
   createdAt: string;
+}
+
+/** Why a file is no longer in the room. */
+export type RemovedReason = 'expired' | 'sender' | 'moderator';
+
+/** A file as a message shows it. Once removed, only its description stays. */
+export interface AttachmentInfo {
+  id: string;
+  name: string;
+  size: number; // bytes
+  contentType: string;
+  expiresAt: string;
+  removedAt?: string;
+  removedReason?: RemovedReason;
+}
+
+/** A stored file, kept in the attachments container while it counts against the room's space. */
+export interface Attachment {
+  id: string; // ULID
+  roomId: string;
+  kind: 'file';
+  userId: string;
+  author: Message['author'];
+  name: string;
+  size: number;
+  contentType: string;
+  createdAt: string;
+  expiresAt: string;
+  /** Set once a message carries the file. Files never sent are swept after a short while. */
+  messageId?: string;
+  _etag?: string;
+}
+
+/** What a room's files take up, kept beside them as id `usage`. */
+export interface AttachmentUsage {
+  id: 'usage';
+  roomId: string;
+  kind: 'usage';
+  bytes: number;
 }

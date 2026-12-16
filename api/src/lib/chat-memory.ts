@@ -1,4 +1,4 @@
-import { Ban, Community, Membership, Message, Report, Room } from '../models/chat';
+import { Attachment, Ban, Community, Membership, Message, Report, Room } from '../models/chat';
 import { User } from '../models/user';
 import { ChatStore } from './chat';
 
@@ -10,6 +10,8 @@ export function memoryChatStore(users: User[] = []): ChatStore {
   const messages = new Map<string, Message>();
   const bans = new Map<string, Ban>();
   const reports = new Map<string, Report>();
+  const attachments = new Map<string, Attachment>();
+  const usage = new Map<string, number>();
   const key = (userId: string, roomId: string) => `${userId}|${roomId}`;
   const add = <T>(map: Map<string, T>, k: string, v: T) => (map.has(k) ? false : (map.set(k, v), true));
   let version = 0;
@@ -34,9 +36,10 @@ export function memoryChatStore(users: User[] = []): ChatStore {
     markRoomClosed: async (r) => void (rooms.get(r.id)!.closed = true),
     purgeRoom: async (roomId) => {
       const members = [...memberships.values()].filter((x) => x.roomId === roomId).map((x) => x.userId);
-      for (const map of [memberships, messages, bans, reports] as Map<string, { roomId: string }>[]) {
+      for (const map of [memberships, messages, bans, reports, attachments] as Map<string, { roomId: string }>[]) {
         for (const [k, v] of map) if (v.roomId === roomId) map.delete(k);
       }
+      usage.delete(roomId);
       return members;
     },
     deleteRoom: async (r) => void rooms.delete(r.id),
@@ -72,5 +75,28 @@ export function memoryChatStore(users: User[] = []): ChatStore {
       return (after ? all : all.reverse()).slice(0, limit);
     },
     getUsers: async (ids) => users.filter((u) => ids.includes(u.id)),
+    getAttachment: async (r, id) => (attachments.has(key(r, id)) ? { ...attachments.get(key(r, id))! } : undefined),
+    reserveAttachment: async (a, quota) => {
+      const used = usage.get(a.roomId) ?? 0;
+      if (used + a.size > quota || attachments.has(key(a.roomId, a.id))) return false;
+      attachments.set(key(a.roomId, a.id), stamp(a));
+      usage.set(a.roomId, used + a.size);
+      return true;
+    },
+    releaseAttachment: async (a) => {
+      const held = attachments.get(key(a.roomId, a.id));
+      if (!held) return false;
+      attachments.delete(key(a.roomId, a.id));
+      usage.set(a.roomId, (usage.get(a.roomId) ?? 0) - held.size);
+      return true;
+    },
+    replaceAttachment: async (a) => swap(attachments, key(a.roomId, a.id), a),
+    listAttachments: async (r) => [...attachments.values()].filter((a) => a.roomId === r).map((a) => ({ ...a })),
+    attachmentUsage: async (r) => usage.get(r) ?? 0,
+    totalAttachmentBytes: async () => [...usage.values()].reduce((sum, n) => sum + n, 0),
+    listDueAttachments: async (now, abandonedBefore) =>
+      [...attachments.values()]
+        .filter((a) => a.expiresAt <= now || (!a.messageId && a.createdAt < abandonedBefore))
+        .map((a) => ({ ...a })),
   };
 }

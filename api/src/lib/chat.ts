@@ -1,6 +1,6 @@
 import { encodeTime } from 'ulid';
 import { z } from 'zod';
-import { Ban, Community, Member, Membership, Message, Report, Room, RoomDetails } from '../models/chat';
+import { Attachment, Ban, Community, Member, Membership, Message, Report, Room, RoomDetails } from '../models/chat';
 import { User } from '../models/user';
 import { HttpError } from './http';
 
@@ -16,7 +16,7 @@ export interface ChatStore {
   /** Every room of a community, public or not. */
   listRooms(communityId: string): Promise<Room[]>;
   createRoom(r: Room): Promise<boolean>;
-  updateRoom(room: Room, changes: Partial<Pick<Room, 'topic' | 'isPublic' | 'acceptsMembers' | 'maxMembers'>>): Promise<void>;
+  updateRoom(room: Room, changes: Partial<Pick<Room, 'topic' | 'isPublic' | 'acceptsMembers' | 'maxMembers' | 'attachmentsAllowed'>>): Promise<void>;
   addMemberCount(room: Room, delta: number): Promise<void>;
   /** Counts one more member, in one step with checking that the room takes one. Resolves false if it does not. */
   takeSeat(room: Room): Promise<boolean>;
@@ -52,6 +52,20 @@ export interface ChatStore {
   /** Replaces an earlier report with the same id. */
   saveReport(r: Report): Promise<void>;
   deleteReport(roomId: string, id: string): Promise<void>;
+  getAttachment(roomId: string, id: string): Promise<Attachment | undefined>;
+  /** Stores the record and counts its size, in one step, only if the room stays within `quotaBytes`. Resolves false if not. */
+  reserveAttachment(a: Attachment, quotaBytes: number): Promise<boolean>;
+  /** Deletes the record and gives its space back, in one step. Resolves false if it was already gone. */
+  releaseAttachment(a: Attachment): Promise<boolean>;
+  /** Resolves false when the record changed or vanished since it was read. */
+  replaceAttachment(a: Attachment): Promise<boolean>;
+  listAttachments(roomId: string): Promise<Attachment[]>;
+  /** Bytes counted against a room. */
+  attachmentUsage(roomId: string): Promise<number>;
+  /** Bytes counted against every room together. */
+  totalAttachmentBytes(): Promise<number>;
+  /** In any room: files past their expiry, and files never sent that were uploaded before `abandonedBefore`. */
+  listDueAttachments(now: string, abandonedBefore: string): Promise<Attachment[]>;
 }
 
 /** The cursor just below every message sent from this moment on. */
@@ -75,6 +89,7 @@ export const roomChange = z
     isPublic: z.boolean().optional(),
     acceptsMembers: z.boolean().optional(),
     maxMembers: z.number().int().min(1).max(10_000).nullable().optional(),
+    attachmentsAllowed: z.boolean().optional(),
   })
   .refine((c) => Object.values(c).some((v) => v !== undefined), 'nothing to change');
 
@@ -232,7 +247,13 @@ export async function findRooms(store: ChatStore, userId: string, { q, community
 
 export async function roomDetails(store: ChatStore, roomId: string): Promise<RoomDetails> {
   const room = await findRoom(store, roomId);
-  return { ...room, isPublic: room.isPublic !== false, acceptsMembers: room.acceptsMembers !== false, maxMembers: room.maxMembers ?? null };
+  return {
+    ...room,
+    isPublic: room.isPublic !== false,
+    acceptsMembers: room.acceptsMembers !== false,
+    maxMembers: room.maxMembers ?? null,
+    attachmentsAllowed: room.attachmentsAllowed !== false,
+  };
 }
 
 /** The owner changes a room's topic, whether it is listed publicly, or who may still join. */

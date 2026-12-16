@@ -1,5 +1,5 @@
-import { Container, SqlQuerySpec } from '@azure/cosmos';
-import { Ban, Community, Membership, Message, Report, Room } from '../models/chat';
+import { BulkOperationType, Container, OperationInput, SqlQuerySpec } from '@azure/cosmos';
+import { Attachment, AttachmentUsage, Ban, Community, Membership, Message, Report, Room } from '../models/chat';
 import { User } from '../models/user';
 import { ChatStore } from './chat';
 import { db } from './cosmos';
@@ -59,12 +59,26 @@ async function removeAll<T extends { id: string }>(container: string, find: () =
   return removed;
 }
 
+/** Runs operations on one partition as a single transaction. Resolves false if any of them was refused. */
+async function transaction(container: string, partitionKey: string, operations: OperationInput[]): Promise<boolean> {
+  try {
+    const { result } = await c(container).items.batch(operations, partitionKey);
+    return !!result && result.every((r) => r.statusCode < 400);
+  } catch (err) {
+    const code = (err as { code?: number }).code;
+    if (code === 404 || code === 409 || code === 412) return false;
+    throw err;
+  }
+}
+
+const USAGE = 'usage';
+
 export const cosmosChatStore: ChatStore = {
   async markRoomClosed(room) {
     await c('rooms').item(room.id, room.communityId).patch([{ op: 'set', path: '/closed', value: true }]);
   },
   async purgeRoom(roomId) {
-    for (const container of ['messages', 'bans', 'reports']) {
+    for (const container of ['messages', 'bans', 'reports', 'attachments']) {
       await removeAll(container, () => query<{ id: string }>(container, { query: 'SELECT TOP 50 c.id FROM c' }, roomId), () => roomId);
     }
     // Last, so that the members are still known if anything above fails.
@@ -156,7 +170,7 @@ export const cosmosChatStore: ChatStore = {
     return query<Message>(
       'messages',
       {
-        query: `SELECT TOP @limit c.id, c.roomId, c.userId, c.author, c.text, c.createdAt, c.clientId, c.mentions, c.editedAt, c.deletedAt FROM c ${where} ORDER BY c.id ${after ? 'ASC' : 'DESC'}`,
+        query: `SELECT TOP @limit c.id, c.roomId, c.userId, c.author, c.text, c.createdAt, c.clientId, c.mentions, c.editedAt, c.deletedAt, c.attachment FROM c ${where} ORDER BY c.id ${after ? 'ASC' : 'DESC'}`,
         parameters: [{ name: '@limit', value: limit }, ...(cursor ? [{ name: '@cursor', value: cursor }] : [])],
       },
       roomId,
@@ -189,4 +203,46 @@ export const cosmosChatStore: ChatStore = {
       parameters: [{ name: '@ids', value: ids }],
     });
   },
+  getAttachment: async (roomId, id) => {
+    const found = await read<Attachment>('attachments', id, roomId);
+    return found?.kind === 'file' ? found : undefined;
+  },
+  async reserveAttachment(a, quota) {
+    // The room's running total has to exist before the transaction can add to it.
+    await create<AttachmentUsage>('attachments', { id: USAGE, roomId: a.roomId, kind: 'usage', bytes: 0 });
+    return transaction('attachments', a.roomId, [
+      { operationType: BulkOperationType.Create, resourceBody: { ...a } },
+      {
+        operationType: BulkOperationType.Patch,
+        id: USAGE,
+        resourceBody: {
+          condition: `FROM c WHERE c.bytes + ${Math.trunc(a.size)} <= ${Math.trunc(quota)}`,
+          operations: [{ op: 'incr', path: '/bytes', value: a.size }],
+        },
+      },
+    ]);
+  },
+  releaseAttachment: (a) =>
+    transaction('attachments', a.roomId, [
+      { operationType: BulkOperationType.Delete, id: a.id },
+      { operationType: BulkOperationType.Patch, id: USAGE, resourceBody: { operations: [{ op: 'incr', path: '/bytes', value: -a.size }] } },
+    ]),
+  replaceAttachment: (a) => replace('attachments', a, a.roomId),
+  listAttachments: (roomId) => query<Attachment>('attachments', { query: "SELECT TOP 500 * FROM c WHERE c.kind = 'file'" }, roomId),
+  async attachmentUsage(roomId) {
+    return (await read<AttachmentUsage>('attachments', USAGE, roomId))?.bytes ?? 0;
+  },
+  async totalAttachmentBytes() {
+    const [sum] = await query<number>('attachments', { query: "SELECT VALUE SUM(c.bytes) FROM c WHERE c.kind = 'usage'" });
+    return sum ?? 0;
+  },
+  listDueAttachments: (now, abandonedBefore) =>
+    query<Attachment>('attachments', {
+      query:
+        "SELECT TOP 50 * FROM c WHERE c.kind = 'file' AND (c.expiresAt <= @now OR (NOT IS_DEFINED(c.messageId) AND c.createdAt < @abandoned))",
+      parameters: [
+        { name: '@now', value: now },
+        { name: '@abandoned', value: abandonedBefore },
+      ],
+    }),
 };

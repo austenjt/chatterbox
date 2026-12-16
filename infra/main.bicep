@@ -33,6 +33,27 @@ resource storage 'Microsoft.Storage/storageAccounts@2023-05-01' = {
   resource blobs 'blobServices' = {
     name: 'default'
     resource deploy 'containers' = { name: 'app-package' }
+    // Chat attachments: private, reached only through short-lived read links the API signs.
+    resource attachments 'containers' = { name: 'attachments', properties: { publicAccess: 'None' } }
+  }
+  // Backstop for attachments: the API removes each file when it expires (30 days at most).
+  resource lifecycle 'managementPolicies' = {
+    name: 'default'
+    properties: {
+      policy: {
+        rules: [
+          {
+            name: 'delete-old-attachments'
+            enabled: true
+            type: 'Lifecycle'
+            definition: {
+              filters: { blobTypes: ['blockBlob'], prefixMatch: ['attachments/'] }
+              actions: { baseBlob: { delete: { daysAfterCreationGreaterThan: 31 } } }
+            }
+          }
+        ]
+      }
+    }
   }
 }
 
@@ -67,6 +88,7 @@ var containers = [
   { name: 'limits', pk: '/id', ttl: -1 } // rate-limit counters, expiring by themselves
   { name: 'bans', pk: '/roomId' }
   { name: 'reports', pk: '/roomId' }
+  { name: 'attachments', pk: '/roomId' } // chat files and each room's space used
 ]
 
 resource cosmosContainers 'Microsoft.DocumentDB/databaseAccounts/sqlDatabases/containers@2024-11-15' = [for c in containers: {

@@ -2,7 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, firstValueFrom } from 'rxjs';
 import { decodeTime, encodeTime, ulid } from 'ulid';
-import { ChatApi, Me, Message, errorText } from '../../core/api/chat.api';
+import { AttachmentInfo, ChatApi, Me, Message, errorText } from '../../core/api/chat.api';
 import { SignalRService } from '../../core/realtime/signalr.service';
 
 export type ChatMessage = Message & { status?: 'sending' | 'failed'; failure?: string };
@@ -14,8 +14,8 @@ const MAX_GAP_PAGES = 5;
 const START = '0'.repeat(26);
 /** Gap-fill also re-reads this many loaded messages, to pick up edits and deletions missed meanwhile. */
 const REFRESH_COUNT = 50;
-/** Orders two copies of a message: the later edit or deletion wins. */
-const version = (m: Message) => m.deletedAt ?? m.editedAt ?? '';
+/** Orders two copies of a message: the later edit, deletion or file removal wins. */
+const version = (m: Message) => [m.deletedAt, m.editedAt, m.attachment?.removedAt].reduce<string>((a, b) => (b && b > a ? b : a), '');
 
 /** Messages of the open room: history, live events and optimistic sends. */
 @Injectable()
@@ -133,7 +133,12 @@ export class ChatStore {
     }
   }
 
-  send(text: string, me: Me) {
+  /** A message as the server returned it outside a send or edit, such as after removing its file. */
+  apply(message: Message) {
+    if (message.roomId === this.roomId && this.byId().has(message.id)) this.merge([message]);
+  }
+
+  send(text: string, me: Me, attachment?: AttachmentInfo) {
     if (!this.roomId) return;
     const message: ChatMessage = {
       id: ulid(),
@@ -143,6 +148,7 @@ export class ChatStore {
       text,
       createdAt: new Date().toISOString(),
       status: 'sending',
+      ...(attachment ? { attachment } : {}),
     };
     this.put(message);
     return this.deliver(message);
@@ -177,7 +183,7 @@ export class ChatStore {
   private async deliver(message: ChatMessage) {
     const generation = this.generation;
     try {
-      const saved = await firstValueFrom(this.chat.send(message.roomId, { id: message.id, text: message.text }));
+      const saved = await firstValueFrom(this.chat.send(message.roomId, { id: message.id, text: message.text, attachmentId: message.attachment?.id }));
       if (generation === this.generation) this.merge([saved]);
     } catch (err) {
       // The live echo may have confirmed it even though the response was lost.

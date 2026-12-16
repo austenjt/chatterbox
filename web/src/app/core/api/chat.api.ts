@@ -13,9 +13,10 @@ export interface Room {
   isPublic?: boolean;
   acceptsMembers?: boolean;
   maxMembers?: number | null;
+  attachmentsAllowed?: boolean;
 }
 export type RoomDetails = Room & { isPublic: boolean; acceptsMembers: boolean; maxMembers: number | null };
-export type RoomSettings = Partial<Pick<RoomDetails, 'isPublic' | 'acceptsMembers' | 'maxMembers'>>;
+export type RoomSettings = Partial<Pick<RoomDetails, 'isPublic' | 'acceptsMembers' | 'maxMembers' | 'attachmentsAllowed'>>;
 
 /** Why someone who is not in the room cannot join it now, if they cannot. */
 export function joinRefusal(room: Room): string | null {
@@ -41,7 +42,24 @@ export interface Message {
   mentions?: string[];
   editedAt?: string;
   deletedAt?: string;
+  attachment?: AttachmentInfo;
 }
+export type RemovedReason = 'expired' | 'sender' | 'moderator';
+/** A file on a message. Once removed, only its description stays. */
+export interface AttachmentInfo {
+  id: string;
+  name: string;
+  size: number;
+  contentType: string;
+  expiresAt: string;
+  removedAt?: string;
+  removedReason?: RemovedReason;
+}
+export type Lifetime = '1h' | '1d' | '7d' | '30d';
+export interface Uploaded extends AttachmentInfo { roomId: string }
+export interface RoomFile extends AttachmentInfo { userId: string; author: { displayName: string }; messageId: string; createdAt: string }
+export interface RoomFiles { used: number; quota: number; maxFileBytes: number; files: RoomFile[] }
+export interface FileLink { url: string; expiresAt: string }
 export interface Preview { url: string; title: string; description?: string; site: string }
 export interface MessagePage { messages: Message[]; hasMore: boolean }
 
@@ -80,7 +98,25 @@ export class ChatApi {
   history(roomId: string, cursor: { before?: string; after?: string } = {}) {
     return this.http.get<MessagePage>(api(`/rooms/${roomId}/messages`), { params: { ...cursor } });
   }
-  send(roomId: string, body: { id: string; text: string }) {
+  /** Reports upload progress as HTTP events. */
+  upload(roomId: string, file: Blob, name: string, lifetime: Lifetime) {
+    return this.http.post<Uploaded>(api(`/rooms/${roomId}/attachments`), file, {
+      params: { name, lifetime },
+      headers: { 'content-type': 'application/octet-stream' },
+      reportProgress: true,
+      observe: 'events',
+    });
+  }
+  roomFiles(roomId: string) {
+    return this.http.get<RoomFiles>(api(`/rooms/${roomId}/attachments`));
+  }
+  fileLink(roomId: string, id: string) {
+    return this.http.get<FileLink>(api(`/rooms/${roomId}/attachments/${id}/link`));
+  }
+  removeFile(roomId: string, id: string) {
+    return this.http.delete<Message | null>(api(`/rooms/${roomId}/attachments/${id}`));
+  }
+  send(roomId: string, body: { id: string; text: string; attachmentId?: string }) {
     return this.http.post<Message>(api(`/rooms/${roomId}/messages`), body);
   }
   edit(roomId: string, id: string, text: string) {

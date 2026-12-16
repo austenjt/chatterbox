@@ -1,3 +1,5 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Composer } from './composer';
@@ -8,6 +10,7 @@ describe('Composer', () => {
 
   const render = (touch: boolean) => {
     window.matchMedia = (() => ({ matches: touch })) as unknown as typeof window.matchMedia;
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
     const fixture = TestBed.createComponent(Composer);
     const sent = vi.fn();
     fixture.componentInstance.send.subscribe(sent);
@@ -29,20 +32,22 @@ describe('Composer', () => {
     return { box, button, type, enter, sent, fixture };
   };
 
-  it('sends with the button, which waits for something to send', () => {
+  it('sends with the button, which waits for something to send', async () => {
     const { box, button, type, sent, fixture } = render(false);
     expect(button.disabled).toBe(true);
     type('hello');
     button.click();
+    await fixture.whenStable();
     fixture.detectChanges();
-    expect(sent).toHaveBeenCalledWith('hello');
+    expect(sent).toHaveBeenCalledWith({ text: 'hello' });
     expect(box.value).toBe('');
   });
 
-  it('sends on Enter with a keyboard', () => {
-    const { type, enter, sent } = render(false);
+  it('sends on Enter with a keyboard', async () => {
+    const { type, enter, sent, fixture } = render(false);
     type('hello');
     enter();
+    await fixture.whenStable();
     expect(sent).toHaveBeenCalledOnce();
   });
 

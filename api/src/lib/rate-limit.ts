@@ -17,6 +17,8 @@ export const limits = {
   report: { name: 'report', max: 10, seconds: 3600 },
   preview: { name: 'preview', max: 120, seconds: 60 },
   connect: { name: 'connect', max: 30, seconds: 60 },
+  upload: { name: 'upload', max: 20, seconds: 3600 },
+  link: { name: 'link', max: 240, seconds: 60 },
 } satisfies Record<string, Rule>;
 
 export interface Counter {

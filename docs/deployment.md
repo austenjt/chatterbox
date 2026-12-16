@@ -34,7 +34,9 @@ Subscription `6a88da8f-a3ab-49f5-92b7-097a0c5e2a39`, resource group `chatterbox-
 
 The Function App signs in to Storage, Cosmos DB and SignalR with the managed identity. `main.bicep` grants it **Storage Blob Data Owner**, **Cosmos DB Built-in Data Contributor** and **SignalR Service Owner**.
 
-Cosmos containers (partition key): `users` (`/id`), `communities` (`/id`), `rooms` (`/communityId`), `messages` (`/roomId`), `memberships` (`/userId`), `leases` (`/id`), `previews` (`/id`, expiring), `limits` (`/id`, expiring), `bans` (`/roomId`), `reports` (`/roomId`).
+Cosmos containers (partition key): `users` (`/id`), `communities` (`/id`), `rooms` (`/communityId`), `messages` (`/roomId`), `memberships` (`/userId`), `leases` (`/id`), `previews` (`/id`, expiring), `limits` (`/id`, expiring), `bans` (`/roomId`), `reports` (`/roomId`), `attachments` (`/roomId`: one record per chat file, plus each room's `usage` total).
+
+Chat attachments are stored in the private blob container `attachments` of the Functions storage account, at `<roomId>/<attachmentId>`. Members download them through read-only links, valid for 1 hour, signed with a user delegation key from the managed identity. A lifecycle rule deletes any blob there older than 31 days, as a backstop to the API's own removal. Limits: 10 MB per file (in code), `ROOM_ATTACHMENT_QUOTA_MB` (default 200) per room and `SITE_ATTACHMENT_CAP_MB` (default 5120) for the whole site, both optional app settings.
 
 ## Configuration
 

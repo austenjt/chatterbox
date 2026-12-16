@@ -1,4 +1,6 @@
+import { discardWith } from '../lib/attachments';
 import { cosmosChatStore as store } from '../lib/chat-cosmos';
+import { blobFiles } from '../lib/files';
 import { readBody } from '../lib/http';
 import * as messages from '../lib/messages';
 import { messageCreated, messageDeleted, messageUpdated, signalrOutput, unreadUpdated } from '../lib/realtime';
@@ -52,6 +54,8 @@ route(
   'rooms/{roomId}/messages/{id}',
   async (req, p, ctx) => {
     const message = await messages.deleteMessage(store, p.userId, req.params.roomId, req.params.id);
+    // The message already shows its file as removed; this frees the space.
+    await discardWith(store, blobFiles, message);
     ctx.extraOutputs.set(signalrOutput, [messageDeleted(message)]);
     return ok(message);
   },

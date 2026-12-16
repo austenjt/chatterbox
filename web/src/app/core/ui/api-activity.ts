@@ -26,9 +26,9 @@ export class ApiActivity {
   }
 }
 
-/** Times our own API calls only. */
+/** Times our own API calls only. Uploads are left out: they are slow because of their size and show their own progress. */
 export const apiActivityInterceptor: HttpInterceptorFn = (req, next) => {
-  if (!req.url.startsWith(`${environment.apiBaseUrl}/`)) return next(req);
+  if (!req.url.startsWith(`${environment.apiBaseUrl}/`) || req.reportProgress) return next(req);
   const activity = inject(ApiActivity);
   return defer(() => {
     const done = activity.started();

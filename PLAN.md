@@ -24,7 +24,7 @@ A community chat app with a three-pane layout: a left room list, a central messa
 1. Near-zero cost when idle (serverless everywhere).
 
 ### Non-goals (post-MVP)
-Invitations (a room that is not public is unlisted, and its link is the invitation; communities are always public), DMs, threads, file uploads, Matrix federation, mobile apps, voice/video, moderation tooling beyond basics, full-text search across all history.
+Invitations (a room that is not public is unlisted, and its link is the invitation; communities are always public), DMs, threads, more than one file per message, Matrix federation, mobile apps, voice/video, moderation tooling beyond basics, full-text search across all history.
 
 ---
 
@@ -72,6 +72,7 @@ Database: `chatterbox`
 | `limits` | `/id` | Per-user rate-limit counters | Items expire by TTL. |
 | `bans` | `/roomId` | People removed from a room | Block rejoining until unblocked. |
 | `reports` | `/roomId` | Open message reports | Removed when handled or the message is deleted. |
+| `attachments` | `/roomId` | One record per chat file, and the room's `usage` total | Upload and removal change both in one transaction, so a room never passes its quota. Files themselves are in the blob container `attachments`. |
 
 **Indexing policy:** exclude `/text/?` from indexing on `messages` to cut write RU. Keep `/roomId`, `/createdAt`, `/userId`. Add a composite index `(roomId ASC, id DESC)` if query plans show it helping.
 

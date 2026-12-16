@@ -41,6 +41,8 @@
           <app-composer
             [disabled]="!joined() || !store.me.hasValue()"
             [members]="others()"
+            [roomId]="details.value().id"
+            [attachmentsAllowed]="details.value().attachmentsAllowed !== false"
             (mentioning)="members.reload()"
             (editLast)="editLast()"
             (send)="send($event)"

@@ -3,6 +3,7 @@ import { Component, DestroyRef, ElementRef, afterNextRender, afterRenderEffect, 
 import { avatarColor } from '../../shared/avatar';
 import { touchOnly } from '../../shared/touch';
 import { LinkPreviews } from './link-previews';
+import { AttachmentView } from '../files/attachment';
 import { ChatApi, errorText } from '../../core/api/chat.api';
 import { RoomsStore } from '../../core/api/rooms.store';
 import { firstValueFrom } from 'rxjs';
@@ -12,7 +13,7 @@ import { MarkdownPipe } from './markdown';
 
 @Component({
   selector: 'app-message-list',
-  imports: [DatePipe, MarkdownPipe, LinkPreviews],
+  imports: [DatePipe, MarkdownPipe, LinkPreviews, AttachmentView],
   templateUrl: './message-list.html',
   styleUrl: './message-list.scss',
 })

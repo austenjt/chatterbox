@@ -45,7 +45,17 @@
               }
             </p>
           } @else {
-            <div class="markdown" [innerHTML]="row.message.text | markdown"></div>
+            @if (row.message.text) {
+              <div class="markdown" [innerHTML]="row.message.text | markdown"></div>
+            }
+            @if (row.message.attachment; as file) {
+              <app-attachment
+                [file]="file"
+                [roomId]="row.message.roomId"
+                [pending]="!!row.message.status"
+                [canRemove]="row.message.userId === me() || moderates()"
+              />
+            }
             @if (!row.message.status) {
               <app-link-previews [message]="row.message" />
             }

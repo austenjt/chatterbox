@@ -1,5 +1,7 @@
+import { roomPrefix } from '../lib/attachments';
 import * as chat from '../lib/chat';
 import { cosmosChatStore as store } from '../lib/chat-cosmos';
+import { blobFiles } from '../lib/files';
 import { readBody } from '../lib/http';
 import { groupAction, roomClosed, roomUpdated, signalrOutput } from '../lib/realtime';
 import { limits } from '../lib/rate-limit';
@@ -82,6 +84,8 @@ route(
   async (req, p, ctx) => {
     const { roomId } = req.params;
     const evicted = await chat.leaveRoom(store, p.userId, roomId);
+    // The room's files go with it. Should this fail, the storage lifecycle rule removes them within 31 days.
+    if (evicted) await blobFiles.deleteAll(roomPrefix(roomId)).catch((err) => ctx.error(`Could not delete files of ${roomId}`, err));
     ctx.extraOutputs.set(
       signalrOutput,
       evicted
