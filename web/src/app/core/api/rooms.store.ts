@@ -1,5 +1,5 @@
 import { httpResource } from '@angular/common/http';
-import { Injectable, computed, inject, linkedSignal, signal } from '@angular/core';
+import { Injectable, ResourceStatus, computed, effect, inject, linkedSignal, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { SignalRService } from '../realtime/signalr.service';
 import { Community, Me, MyRoom, ReadState, api } from './chat.api';
@@ -10,8 +10,14 @@ export class RoomsStore {
   readonly me = httpResource<Me>(() => api('/me'));
   private readonly mine = httpResource<MyRoom[]>(() => api('/me/rooms'));
 
-  /** Starts from what the server listed and follows live updates until the next reload. */
-  private readonly listed = linkedSignal(() => (this.mine.hasValue() ? this.mine.value() : []));
+  /**
+   * Starts from what the server listed and follows live updates until the next reload. A failed
+   * reload keeps the last list, so the rooms do not vanish while the load is tried again.
+   */
+  private readonly listed = linkedSignal<MyRoom[] | undefined, MyRoom[]>({
+    source: () => (this.mine.hasValue() ? this.mine.value() : undefined),
+    computation: (rooms, previous) => rooms ?? previous?.value ?? [],
+  });
   readonly rooms = this.listed.asReadonly();
   readonly loading = this.mine.isLoading;
   readonly failed = computed(() => !!this.mine.error());
@@ -27,9 +33,14 @@ export class RoomsStore {
   readonly notice = signal<string | null>(null);
 
   constructor() {
+    retryWhenFailed(this.me);
+    retryWhenFailed(this.mine);
+    retryWhenFailed(this.communities);
     const realtime = inject(SignalRService);
     realtime.unread$.pipe(takeUntilDestroyed()).subscribe((state) => this.apply(state));
     realtime.resync$.pipe(takeUntilDestroyed()).subscribe(() => {
+      // Without the user's id there is no live connection, so nothing else would load it again.
+      if (this.me.error()) this.me.reload();
       this.reload();
       this.communities.reload();
     });
@@ -62,4 +73,21 @@ export class RoomsStore {
   reload() {
     this.mine.reload();
   }
+}
+
+const retryDelay = (attempt: number) => Math.min(1000 * 2 ** attempt, 30_000);
+
+/**
+ * Loads again after a failure, waiting longer each time: the API may be waking up, the network may
+ * be back, or a new sign-in token may be on its way. Call in an injection context.
+ */
+function retryWhenFailed(resource: { status(): ResourceStatus; reload(): boolean }) {
+  let attempt = 0;
+  effect((onCleanup) => {
+    const status = resource.status();
+    if (status === 'resolved' || status === 'local') attempt = 0;
+    if (status !== 'error') return;
+    const timer = setTimeout(() => resource.reload(), retryDelay(attempt++));
+    onCleanup(() => clearTimeout(timer));
+  });
 }

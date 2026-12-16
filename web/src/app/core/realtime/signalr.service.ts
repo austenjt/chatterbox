@@ -5,6 +5,8 @@ import { Message, ReadState, api } from '../api/chat.api';
 import { AuthService } from '../auth/auth.service';
 
 const retryDelay = (attempt: number) => Math.min(1000 * 2 ** attempt, 30_000);
+/** A tab hidden at least this long may have slept and missed updates. */
+const AWAY_MS = 60_000;
 
 /** The live connection. Provided by the shell, so it closes with the session. */
 @Injectable()
@@ -31,8 +33,16 @@ export class SignalRService {
   constructor() {
     const online = () => this.resync$.next();
     window.addEventListener('online', online);
+    // A sleeping computer or background tab can drop events without the connection noticing.
+    let hiddenAt = document.hidden ? Date.now() : 0;
+    const visibility = () => {
+      if (document.hidden) hiddenAt = Date.now();
+      else if (hiddenAt && Date.now() - hiddenAt >= AWAY_MS) this.resync$.next();
+    };
+    document.addEventListener('visibilitychange', visibility);
     inject(DestroyRef).onDestroy(() => {
       window.removeEventListener('online', online);
+      document.removeEventListener('visibilitychange', visibility);
       this.closed = true;
       clearTimeout(this.retry);
       void this.connection?.stop();
