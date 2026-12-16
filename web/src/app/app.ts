@@ -1,11 +1,12 @@
 import { Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { ThemeService } from './core/theme/theme.service';
+import { WarmupNotice } from './core/ui/warmup-notice';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet],
-  template: '<router-outlet />',
+  imports: [RouterOutlet, WarmupNotice],
+  template: '<router-outlet /><app-warmup-notice />',
 })
 export class App {
   constructor() {
