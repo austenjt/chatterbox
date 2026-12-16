@@ -6,6 +6,7 @@ import { ACCEPT, LIFETIMES, MAX_FILE_BYTES, formatSize } from '../files/file-for
 import { stripJpegMetadata } from '../files/strip-metadata';
 import { touchOnly } from '../../shared/touch';
 import { EmojiPicker } from './emoji-picker';
+import { LinkChips } from './link-chips';
 import { mentionAt, suggest } from './mention';
 
 const MAX_BYTES = 4096;
@@ -22,7 +23,7 @@ export interface Outgoing {
 
 @Component({
   selector: 'app-composer',
-  imports: [EmojiPicker],
+  imports: [EmojiPicker, LinkChips],
   host: { '(dragover)': 'dragOver($event)', '(drop)': 'dropped($event)' },
   template: `
     @if (file(); as f) {
@@ -100,6 +101,7 @@ export interface Outgoing {
       {{ uploading() ? 'Uploading…' : 'Send' }}
     </button>
     </div>
+    <app-link-chips [text]="text()" (changed)="replace($event)" />
     <p [class.over]="tooLong()">
       @if (tooLong()) { Message is over 4 KB. }
       @else if (touch) { Markdown and :emoji: codes work. }
@@ -190,6 +192,15 @@ export class Composer {
     el.setRangeText(emoji, el.selectionStart, el.selectionEnd, 'end');
     this.text.set(el.value);
     el.focus();
+  }
+
+  /** Swaps in a new draft, keeping the caret near where it was. */
+  protected replace(value: string) {
+    const el = this.box().nativeElement;
+    const caret = el.selectionStart + (value.length - el.value.length);
+    el.value = value;
+    el.setSelectionRange(caret, caret);
+    this.text.set(value);
   }
 
   protected accept(member: Member) {

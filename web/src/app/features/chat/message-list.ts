@@ -3,6 +3,7 @@ import { Component, DestroyRef, ElementRef, afterNextRender, afterRenderEffect, 
 import { avatarColor } from '../../shared/avatar';
 import { touchOnly } from '../../shared/touch';
 import { LinkPreviews } from './link-previews';
+import { LinkChips } from './link-chips';
 import { AttachmentView } from '../files/attachment';
 import { ChatApi, errorText } from '../../core/api/chat.api';
 import { RoomsStore } from '../../core/api/rooms.store';
@@ -13,7 +14,7 @@ import { MarkdownPipe } from './markdown';
 
 @Component({
   selector: 'app-message-list',
-  imports: [DatePipe, MarkdownPipe, LinkPreviews, AttachmentView],
+  imports: [DatePipe, MarkdownPipe, LinkPreviews, LinkChips, AttachmentView],
   templateUrl: './message-list.html',
   styleUrl: './message-list.scss',
 })
@@ -32,6 +33,8 @@ export class MessageList {
   protected readonly reported = signal<ReadonlySet<string>>(new Set());
   protected readonly actionError = signal<string | null>(null);
   protected readonly saving = signal(false);
+  /** The text in the edit box, for its link list. */
+  protected readonly draftText = signal('');
   protected readonly rows = computed(() => toRows(this.store.messages()));
   /** Whether the reader owns or moderates this room; the server decides what they may actually delete. */
   protected readonly moderates = computed(() => {
@@ -86,6 +89,7 @@ export class MessageList {
 
   protected start(message: ChatMessage, kind: 'edit' | 'delete' | 'report') {
     this.actionError.set(null);
+    this.draftText.set(message.text);
     this.action.set({ id: message.id, kind });
   }
 

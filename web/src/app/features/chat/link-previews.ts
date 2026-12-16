@@ -7,7 +7,7 @@ import { linksIn } from './links';
   selector: 'app-link-previews',
   template: `
     @for (p of previews.hasValue() ? previews.value() : []; track p.url) {
-      <a [href]="p.url" target="_blank" rel="noopener noreferrer">
+      <a [href]="p.url" target="_blank" rel="noopener noreferrer" data-external>
         <small>{{ p.site }}</small>
         <strong>{{ p.title }}</strong>
         @if (p.description) {

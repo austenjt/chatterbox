@@ -57,4 +57,18 @@ describe('Composer', () => {
     expect(enter().defaultPrevented).toBe(false);
     expect(sent).not.toHaveBeenCalled();
   });
+
+  it('lets the writer turn a link into plain text before sending', async () => {
+    const { box, button, type, sent, fixture } = render(false);
+    type('see https://a.example');
+    const host = fixture.nativeElement as HTMLElement;
+    const make = [...host.querySelectorAll<HTMLButtonElement>('app-link-chips button')].find((b) => b.textContent === 'Make plain text')!;
+    make.click();
+    fixture.detectChanges();
+    expect(box.value).toBe('see https\\://a.example');
+    expect(host.querySelector('app-link-chips button')?.textContent).toBe('Make link');
+    button.click();
+    await fixture.whenStable();
+    expect(sent).toHaveBeenCalledWith({ text: 'see https\\://a.example' });
+  });
 });

@@ -34,9 +34,11 @@
               rows="3"
               aria-label="Edit message"
               [value]="row.message.text"
+              (input)="draftText.set(draft.value)"
               (keydown.enter)="save($event, row.message, draft.value)"
               (keydown.escape)="action.set(null)"
             ></textarea>
+            <app-link-chips [text]="draftText()" (changed)="draft.value = $event; draftText.set($event)" />
             <p class="tools edit-tools">
               <button type="button" class="link" [disabled]="saving()" (click)="save($event, row.message, draft.value)">Save</button>
               <button type="button" class="link" (click)="action.set(null)">Cancel</button>

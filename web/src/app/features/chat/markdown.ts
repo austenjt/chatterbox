@@ -57,6 +57,8 @@ purify.addHook('afterSanitizeAttributes', (node) => {
   if (node.tagName === 'A') {
     node.setAttribute('target', '_blank');
     node.setAttribute('rel', 'noopener noreferrer');
+    // Someone posted it: the reader is asked before it opens (ExternalLinkGuard).
+    node.setAttribute('data-external', '');
   }
 });
 
