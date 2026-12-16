@@ -1,8 +1,11 @@
 import { Component, DestroyRef, ElementRef, inject, signal, viewChild } from '@angular/core';
 
+const GUARDED = 'a[data-external], .markdown a[href]';
+
 /**
- * Asks before any link someone posted opens. Such links carry data-external; clicks on them,
- * including middle clicks, are held here until the reader confirms.
+ * Asks before any link someone posted opens: links in rendered messages (.markdown) and links marked
+ * data-external, such as link previews. Angular's [innerHTML] sanitizer drops data- attributes, so
+ * message links are found by their container. Clicks, including middle clicks, wait for the reader.
  */
 @Component({
   selector: 'app-external-link-guard',
@@ -53,7 +56,7 @@ export class ExternalLinkGuard {
 
   private held(event: MouseEvent) {
     if (event.type === 'auxclick' && event.button !== 1) return;
-    const link = (event.target as Element | null)?.closest?.('a[data-external]') as HTMLAnchorElement | null;
+    const link = (event.target as Element | null)?.closest?.(GUARDED) as HTMLAnchorElement | null;
     if (!link?.href) return;
     event.preventDefault();
     event.stopPropagation();

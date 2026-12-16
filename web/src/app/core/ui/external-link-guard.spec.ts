@@ -1,4 +1,6 @@
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { MarkdownPipe } from '../../features/chat/markdown';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ExternalLinkGuard } from './external-link-guard';
 
@@ -49,5 +51,26 @@ describe('ExternalLinkGuard', () => {
     expect(dialog.open).toBe(false);
     expect(opened).not.toHaveBeenCalled();
     link.remove();
+  });
+
+  it('guards links in a message as Angular renders it', () => {
+    @Component({
+      imports: [MarkdownPipe, ExternalLinkGuard],
+      template: '<div class="markdown" [innerHTML]="text | markdown"></div><app-external-link-guard />',
+    })
+    class Host {
+      text = 'see https://b.example/x';
+    }
+    HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) { this.setAttribute('open', ''); };
+    const opened = vi.spyOn(window, 'open').mockReturnValue(null);
+    const fixture = TestBed.createComponent(Host);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+    element.querySelector('.markdown a')!.dispatchEvent(click);
+    fixture.detectChanges();
+    expect(click.defaultPrevented).toBe(true);
+    expect(element.querySelector('dialog')!.open).toBe(true);
+    expect(opened).not.toHaveBeenCalled();
   });
 });
