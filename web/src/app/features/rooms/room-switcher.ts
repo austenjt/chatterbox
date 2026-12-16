@@ -9,7 +9,7 @@ export const isSwitcherShortcut = (e: KeyboardEvent) => (e.ctrlKey || e.metaKey)
 @Component({
   selector: 'app-room-switcher',
   template: `
-    <dialog #dialog aria-label="Jump to room">
+    <dialog #dialog aria-label="Jump to room" (pointerdown)="pressedOutside = outside($event)" (click)="clickedBackdrop($event)">
       <input
         #box
         type="search"
@@ -61,6 +61,23 @@ export class RoomSwitcher {
     this.box().nativeElement.value = '';
     dialog.showModal();
     this.box().nativeElement.focus();
+  }
+
+  /** Where the last press began, so dragging out of the box (say, while selecting text) does not close it. */
+  protected pressedOutside = false;
+
+  /** A click on the dimmed page around a modal dialog lands on the dialog itself, outside its box. */
+  protected outside(event: MouseEvent) {
+    const dialog = this.dialog().nativeElement;
+    if (event.target !== dialog) return false;
+    const box = dialog.getBoundingClientRect();
+    const { clientX: x, clientY: y } = event;
+    return x < box.left || x > box.right || y < box.top || y > box.bottom;
+  }
+
+  protected clickedBackdrop(event: MouseEvent) {
+    if (this.pressedOutside && this.outside(event)) this.dialog().nativeElement.close();
+    this.pressedOutside = false;
   }
 
   protected key(event: KeyboardEvent) {
